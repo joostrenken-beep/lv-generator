@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./daten/**)",
+      "Read(**/*.lvsicherung)",
+      "Read(**/*.sqlite*)"
+    ]
+  }
+}

@@ -1,0 +1,54 @@
+# LV-Generator
+
+Browser-App (TypeScript, React, Vite), die vollständig auf dem Handy läuft: liest bepreiste LVs für Kanalbau und
+Kanalsanierung ein, baut eine Positions- und Preisdatenbank auf und erstellt neue LVs. Nutzer sind Bauingenieure
+einer Stadtentwässerung. Netz: Trennsystem (Schmutz- und Regenwasser), keine Mischwasserkanäle.
+Oberfläche, Ausgaben, Fehlermeldungen und Bezeichner im Code sind deutsch. Zahlenformat 1.234,56 €.
+
+## Grundregeln (haben Vorrang)
+
+- **Keine echten Daten.** Nur mit erfundenen LVs aus `src/beispiel/generator.ts` entwickeln und testen. Echte LVs,
+  Sicherungen oder Datenbanken nie lesen und nie einchecken. Das Repository ist öffentlich.
+- **Keine Cloud-KI, keine fremden Server.** Einzige KI ist später Microsoft Copilot über die Zwischenablage.
+  CSP und Sperre in `src/speicher/worker.ts` nicht lockern.
+- **Ohne KI voll nutzbar.** Alles funktioniert regelbasiert.
+- **Nichts erfinden.** Positionen stammen aus einem Quell-LV oder sind als „neu, Text prüfen“ markiert. Fehlende
+  Preise bleiben leer und werden gemeldet. Abweichungen anzeigen, nie still korrigieren.
+- **Alles rückverfolgbar:** Quell-LV, OZ, Jahr, EP und Grund der Aufnahme.
+- **Keine Preise in der Ausschreibung.** X83, Word und PDF enthalten weder Preise noch Bieter noch Herkunft noch
+  interne Markierungen. Mit Tests absichern.
+- **Normen und Regelwerte nicht aus dem Gedächtnis.** Sie liegen in Konfigurationsdateien mit Status
+  „fachlich zu prüfen“; unbekannte Werte bleiben leer.
+
+## Befehle
+
+    npm run dev        Entwicklung
+    npm run build      Typprüfung und Build nach dist/
+    npm test           Unit-Tests (Vitest)
+    npm run e2e        Browsertests im Handyformat; prüfen dist/, also vorher bauen
+    npm run testdaten -- <Ordner>   erfundene Dateien schreiben (Ordner außerhalb des Repos)
+
+`tests/gegenprobe_pygaeb.py` rechnet diese Dateien mit einer fremden Bibliothek nach.
+
+## Architektur
+
+- `src/kern/` reine Fachlogik ohne Oberfläche und Browser, für eine spätere PC-App wiederverwendbar.
+  `gaeb/importer.ts` (XML → `LvDokument`), `summen.ts`, `verknuepfung.ts` (X84 ↔ X83), `schema.ts` (XSD), `diagnose.ts`.
+- `src/speicher/` `dienst.ts` ist die einzige Stelle mit SQL. Läuft in `worker.ts`; die Oberfläche nutzt `client.ts`.
+  Ablage: SQLite im privaten Dateisystem des Browsers (OPFS), nur ein Tab gleichzeitig.
+- `src/ui/` React ohne weitere Bibliotheken, Navigation über den URL-Hash.
+- `src/beispiel/generator.ts` rechnet Summen absichtlich unabhängig vom Rechenkern (BigInt in Cent).
+
+Regeln: Geld und Mengen als `Dez` (decimal.js), in SQLite als TEXT, nie `number`. Veröffentlichte Einträge in
+`migrationen.ts` nie ändern, nur anhängen. Meldungscodes landen im Diagnosebericht und dürfen keine Inhalte enthalten.
+
+## Noch nicht am offiziellen GAEB-Schema geprüft
+
+Die Schemadateien fehlen noch (`*.xsd` bis zur Klärung der Nutzungsbedingungen nicht einchecken). Bis dahin sind
+Annahmen: `ALNGroupNo`/`ALNSerNo` (Grund-/Alternativposition), `HourIt`, `NotAppl`, `AddText`, `Remark`, `PerfDescr`.
+
+## Etappen
+
+1. Grundgerüst und GAEB-Import (umgesetzt, Abnahme offen) · 2. Datenbank, Suche, Preise · 3. Dialog und LV offene Bauweise ·
+4. Export · 5. Sanierung · 6. PDF-Import · 7. Copilot-Brücke, Prüfbericht, Anleitung.
+Nach jeder Etappe Tests zeigen und auf Freigabe warten.

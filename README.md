@@ -1,0 +1,24 @@
+# LV-Generator für Kanalbau und Kanalsanierung
+
+Browser-App fürs Handy. Liest Leistungsverzeichnisse im Format GAEB DA XML (X83, X84, X86) ein, prüft Summen und legt
+sie in einer Datenbank auf dem Gerät ab. Weitere Etappen: Preisauswertung, geführter Dialog, Mengenermittlung, Export.
+
+**Datenschutz:** LVs, Preise und Projekte bleiben auf dem Gerät. Die App verbindet sich mit keinem anderen Server und
+nutzt keine KI. Dieses Repository ist öffentlich und enthält ausschließlich erfundene Beispieldaten. Bitte niemals echte
+LVs hochladen, auch nicht in Issues.
+
+## Auf dem Handy installieren
+
+1. Adresse der App öffnen: iPhone in Safari, Android in Chrome.
+2. „Zum Home-Bildschirm“ (iPhone: Teilen-Menü) bzw. „App installieren“ wählen.
+3. App immer über das neue Symbol starten. Browser und Symbol können getrennte Datenbestände haben.
+4. Regelmäßig unter „Mehr“ eine Sicherung erstellen.
+
+## Entwicklung
+
+    npm install
+    npm run dev
+    npm test
+    npm run build && npm run e2e
+
+Regeln und Architektur stehen in `CLAUDE.md`.

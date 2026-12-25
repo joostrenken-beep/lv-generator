@@ -1,0 +1,16 @@
+node_modules
+dist
+test-results
+playwright-report
+*.tsbuildinfo
+.DS_Store
+# GAEB-Schemata: erst nach Klärung der Nutzungsbedingungen einchecken
+schemata/
+*.xsd
+# Nie echte LVs, Datenbanken oder Sicherungen einchecken (Testdaten entstehen im Code)
+*.[xX]8[0-9]
+*.[dD]8[0-9]
+*.[pP]8[0-9]
+*.lvsicherung
+*.sqlite*
+/daten/
