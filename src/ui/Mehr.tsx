@@ -81,7 +81,7 @@ function Schemata() {
 const Info = () => (
   <section className="karte">
     <h3>Über diese App</h3>
-    <p>Etappe 1: Grundgerüst und GAEB-Import. LVs, Preise und Projekte bleiben auf diesem Gerät; die App baut keine Verbindung zu anderen Servern auf und nutzt keine KI.</p>
+    <p>Stand: Import von GAEB-Dateien und PDF. LVs, Preise und Projekte bleiben auf diesem Gerät; die App baut keine Verbindung zu anderen Servern auf und nutzt keine KI.</p>
     <p>Ergebnisse sind Entwürfe. Die fachliche und vergaberechtliche Prüfung bleibt beim Ingenieur.</p>
   </section>
 );

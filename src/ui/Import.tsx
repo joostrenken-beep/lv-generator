@@ -1,9 +1,14 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
+import { beispielPdf } from '../beispiel/pdf.ts';
 import { BEISPIEL_LV, type BPhase, gaebXml } from '../beispiel/generator.ts';
+import type { ErkanntesLv } from '../kern/pdf/erkennung.ts';
 import { dienst } from '../speicher/client.ts';
 import type { Importvorschau } from '../speicher/dienst.ts';
 import { anzahl, fehlertext, gehe, geld, leseDatei, PHASE, useDaten } from './hilfen.ts';
 import { Diagnose, Hinweis, Knopf, Meldungen, MetadatenFormular } from './teile.tsx';
+
+// Die PDF-Bibliothek ist groß und wird erst bei Bedarf geladen.
+const PdfPruefung = lazy(() => import('./PdfPruefung.tsx'));
 
 type Datei = { name: string; bytes: Uint8Array<ArrayBuffer> };
 
@@ -14,6 +19,15 @@ export function Import() {
   const [laedt, setLaedt] = useState(false);
   const { wert: projekte } = useDaten(() => dienst.projekte(), []);
 
+  const { wert: entwurf, neu: entwurfNeu } = useDaten(() => dienst.entwurf(), []);
+  const [pdf, setPdf] = useState<{ name: string; bytes: Uint8Array<ArrayBuffer>; erkannt?: ErkanntesLv; ersetzt: number | null } | null>(null);
+
+  const waehle = (d: Datei) => {
+    if (new TextDecoder('latin1').decode(d.bytes.slice(0, 1024)).includes('%PDF-')) {
+      setDatei(null); setV(null); setFehler('');
+      setPdf({ ...d, ersetzt: null });
+    } else void pruefe(d, null);
+  };
   const pruefe = async (d: Datei, basis: number | null) => {
     setDatei(d); setFehler(''); setLaedt(true);
     if (basis === null) setV(null);
@@ -25,13 +39,26 @@ export function Import() {
   };
   const beispiel = (ph: BPhase) => pruefe({ name: `beispiel.x${ph}`, bytes: new TextEncoder().encode(gaebXml(BEISPIEL_LV, ph)) }, null);
 
+  if (pdf)
+    return <Suspense fallback={<p className="laden">PDF-Prüfung wird geladen …</p>}>
+      <PdfPruefung key={pdf.name} start={pdf} projekte={(projekte ?? []).map((p) => p.name)} verwirf={async () => { await dienst.loescheEntwurf(); setPdf(null); entwurfNeu(); }} />
+    </Suspense>;
+
   return (
     <>
       <h2>LV einlesen</h2>
+      {entwurf && !datei && <section className="karte">
+        <h3>Angefangene PDF-Prüfung</h3>
+        <p className="umbruch">{entwurf.dateiname}, {anzahl(entwurf.erkannt.positionen.length, 'Position', 'Positionen')}. Ein neues PDF ersetzt diesen Zwischenstand.</p>
+        <div className="reihe">
+          <Knopf art="haupt" aktion={() => setPdf({ name: entwurf.dateiname, bytes: entwurf.bytes, erkannt: entwurf.erkannt, ersetzt: entwurf.ersetzt })}>Prüfung fortsetzen</Knopf>
+          <Knopf aktion={async () => { await dienst.loescheEntwurf(); entwurfNeu(); }}>Verwerfen</Knopf>
+        </div>
+      </section>}
       <label className="dateiwahl">
-        <input type="file" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) await pruefe(await leseDatei(f), null); }} />
-        <span className="knopf haupt">GAEB-Datei auswählen</span>
-        <small>X83, X84 oder X86. Die Datei bleibt auf diesem Gerät.</small>
+        <input type="file" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) waehle(await leseDatei(f)); }} />
+        <span className="knopf haupt">GAEB-Datei oder PDF auswählen</span>
+        <small>X83, X84, X86 oder PDF mit Text (kein Scan). Die Datei bleibt auf diesem Gerät.</small>
       </label>
       {!datei && (
         <section className="karte">
@@ -41,6 +68,7 @@ export function Import() {
             <Knopf aktion={() => beispiel('83')}>Beispiel X83</Knopf>
             <Knopf aktion={() => beispiel('84')}>Beispiel X84</Knopf>
             <Knopf aktion={() => beispiel('86')}>Beispiel X86</Knopf>
+            <Knopf aktion={() => waehle({ name: 'beispiel.pdf', bytes: beispielPdf(BEISPIEL_LV) })}>Beispiel PDF</Knopf>
           </div>
         </section>
       )}

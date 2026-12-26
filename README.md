@@ -1,7 +1,8 @@
 # LV-Generator für Kanalbau und Kanalsanierung
 
-Browser-App fürs Handy. Liest Leistungsverzeichnisse im Format GAEB DA XML (X83, X84, X86) ein, prüft Summen und legt
-sie in einer Datenbank auf dem Gerät ab. Weitere Etappen: Preisauswertung, geführter Dialog, Mengenermittlung, Export.
+Browser-App fürs Handy. Liest Leistungsverzeichnisse im Format GAEB DA XML (X83, X84, X86) oder als PDF mit
+Text ein, prüft Summen und legt sie in einer Datenbank auf dem Gerät ab. PDF-Dateien werden vor dem Speichern in einer
+Prüfansicht kontrolliert; Scans ohne Textebene werden abgelehnt. Weitere Etappen: Preisauswertung, geführter Dialog, Mengenermittlung, Export.
 
 **Datenschutz:** LVs, Preise und Projekte bleiben auf dem Gerät. Die App verbindet sich mit keinem anderen Server und
 nutzt keine KI. Dieses Repository ist öffentlich und enthält ausschließlich erfundene Beispieldaten. Bitte niemals echte

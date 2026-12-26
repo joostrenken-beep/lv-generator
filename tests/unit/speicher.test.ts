@@ -1,6 +1,10 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BEISPIEL_LV, gaebXml, grossesLv } from '../../src/beispiel/generator.ts';
+import { beispielPdf } from '../../src/beispiel/pdf.ts';
+import { erkenneLv } from '../../src/kern/pdf/erkennung.ts';
+import { leseSeiten, oeffnePdf } from '../../src/pdf/lesen.ts';
+import { MIGRATIONEN } from '../../src/speicher/migrationen.ts';
 import { Dienst, type Metadaten, speicherAblage } from '../../src/speicher/dienst.ts';
 import { entschluessele, verschluessele } from '../../src/speicher/sicherung.ts';
 
@@ -78,6 +82,59 @@ describe('Import in die Datenbank', () => {
     const id = await d.speichere('g.x86', g, v.vorschlag, null);
     expect(d.lvDetail(id).lv.anzahl).toBe(2000);
   });
+});
+
+describe('PDF in der Datenbank', () => {
+  const pdf = beispielPdf(BEISPIEL_LV);
+  const erkenne = async () => erkenneLv(await leseSeiten(await oeffnePdf(pdf)), 'a.pdf');
+  const meta: Metadaten = { projekt: 'P', ort: '', massnahmenart: '', bezeichnung: 'B', preisstand: '2024-03', vergabeart: '', preisart: 'angebot', bieter: '' };
+
+  it('speichert den geprüften Stand mit Seitenangabe', async () => {
+    const e = await erkenne();
+    e.positionen[0]!.kurztext = 'Von Hand korrigiert';
+    d.beginneEntwurf('a.pdf', pdf, e);
+    const id = await d.speicherePdf('a.pdf', pdf, meta, e, null);
+    expect(d.entwurf()).toBeNull();
+    const { lv, gliederung } = d.lvDetail(id);
+    expect(lv).toMatchObject({ phase: 'pdf', anzahl: 17, summeAngegeben: '159871.8', summeGerechnet: '159871.80', fehler: 0 });
+    expect(gliederung[0]!.unter[0]!.positionen[0]).toMatchObject({ kurztext: 'Von Hand korrigiert', seite: 1 });
+    expect((await d.pruefePdf(pdf, '1.00', 1, null))?.art).toBe('datei');
+    await expect(d.speicherePdf('b.pdf', pdf, meta, e, null)).rejects.toThrow('bereits importiert');
+  });
+  it('verlangt die Preisart', async () => {
+    await expect(d.speicherePdf('a.pdf', pdf, { ...meta, preisart: '' as 'angebot' }, await erkenne(), null)).rejects.toThrow('Preisart');
+    expect(d.listeLvs()).toEqual([]);
+  });
+  it('warnt, wenn dasselbe LV schon als GAEB-Datei vorliegt', async () => {
+    await importiere('86');
+    expect((await d.pruefePdf(pdf, '159871.80', 17, null))?.art).toBe('inhalt');
+  });
+  it('korrigiert ein gespeichertes LV ohne Verdopplung und setzt den Entwurf fort', async () => {
+    const id = await d.speicherePdf('a.pdf', pdf, meta, await erkenne(), null);
+    d.entwurfAusLv(id);
+    const w = d.entwurf()!;
+    expect(w).toMatchObject({ dateiname: 'a.pdf', ersetzt: id });
+    expect(w.bytes).toEqual(pdf);
+    w.erkannt.positionen.pop();
+    d.aktualisiereEntwurf(w.erkannt);
+    expect(await d.speicherePdf(w.dateiname, w.bytes, { ...meta, projekt: 'Neu' }, d.entwurf()!.erkannt, id)).toBe(id);
+    expect(d.listeLvs()).toHaveLength(1);
+    expect(d.lvDetail(id).lv).toMatchObject({ anzahl: 16, projekt: 'Neu' });
+    expect(d.lvDetail(id).lv.fehler).toBeGreaterThan(0);
+  });
+});
+
+it('übernimmt Bestände der ersten veröffentlichten Version', async () => {
+  const alt = new sqlite3.oo1.DB(':memory:');
+  alt.exec(MIGRATIONEN[0]!);
+  alt.exec("PRAGMA user_version = 1; INSERT INTO schema_datei VALUES ('alt.xsd', x'00');");
+  const ablage = speicherAblage(sqlite3);
+  await ablage.ersetze(sqlite3.capi.sqlite3_js_db_export(alt) as Uint8Array<ArrayBuffer>);
+  d = new Dienst(sqlite3, ablage);
+  await d.starte();
+  expect(d.schemata()).toEqual(['alt.xsd']);
+  await importiere('86');
+  expect(d.lvDetail(1).gliederung[0]!.unter[0]!.positionen[0]!.seite).toBeNull();
 });
 
 describe('Sicherung', () => {

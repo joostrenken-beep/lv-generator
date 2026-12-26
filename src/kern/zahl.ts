@@ -31,3 +31,12 @@ export function euro(d: Dez | null): string {
 export function menge(d: Dez | null): string {
   return d === null ? '–' : gruppiere(d.toFixed(Math.max(2, d.decimalPlaces())));
 }
+
+/** Deutsche Schreibweise: Punkt nur als Tausendertrennung, Komma als Dezimalzeichen. Ungültiges ergibt null. */
+export function leseDeutscheZahl(text: string | null | undefined): Dez | null {
+  const t = (text ?? '').replace(/[\s€]|EUR/g, '');
+  return /^-?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/.test(t) ? new Dez(t.replace(/\./g, '').replace(',', '.')) : null;
+}
+
+/** Für Eingabefelder: deutsche Schreibweise ohne Einheit und ohne erzwungene Nachkommastellen. */
+export const alsEingabe = (s: string | null): string => (s === null ? '' : gruppiere(s));

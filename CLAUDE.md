@@ -7,10 +7,10 @@ Oberfläche, Ausgaben, Fehlermeldungen und Bezeichner im Code sind deutsch. Zahl
 
 ## Grundregeln (haben Vorrang)
 
-- **Keine echten Daten.** Nur mit erfundenen LVs aus `src/beispiel/generator.ts` entwickeln und testen. Echte LVs,
+- **Keine echten Daten.** Nur mit erfundenen LVs aus `src/beispiel/` entwickeln und testen. Echte LVs,
   Sicherungen oder Datenbanken nie lesen und nie einchecken. Das Repository ist öffentlich.
 - **Keine Cloud-KI, keine fremden Server.** Einzige KI ist später Microsoft Copilot über die Zwischenablage.
-  CSP und Sperre in `src/speicher/worker.ts` nicht lockern.
+  CSP und Sperre in `src/netzsperre.ts` nicht lockern; jeder neue Worker importiert sie zuerst.
 - **Ohne KI voll nutzbar.** Alles funktioniert regelbasiert.
 - **Nichts erfinden.** Positionen stammen aus einem Quell-LV oder sind als „neu, Text prüfen“ markiert. Fehlende
   Preise bleiben leer und werden gemeldet. Abweichungen anzeigen, nie still korrigieren.
@@ -34,6 +34,10 @@ Oberfläche, Ausgaben, Fehlermeldungen und Bezeichner im Code sind deutsch. Zahl
 
 - `src/kern/` reine Fachlogik ohne Oberfläche und Browser, für eine spätere PC-App wiederverwendbar.
   `gaeb/importer.ts` (XML → `LvDokument`), `summen.ts`, `verknuepfung.ts` (X84 ↔ X83), `schema.ts` (XSD), `diagnose.ts`.
+- `src/kern/pdf/` `zeilen.ts` (Textstücke → Zeilen, Kopf-/Fußzeilen und Überträge entfernen), `erkennung.ts` (Zeilen →
+  `ErkanntesLv` mit unsicheren Feldern → `LvDokument`). Reine Regeln. `src/pdf/` kapselt pdf.js.
+  Gespeichert wird der vom Nutzer geprüfte Stand (`quell_datei.erkannt`), nie eine erneute Erkennung.
+  Preisart ist bei PDF bewusst Pflichtauswahl. Neue Layouts immer mit erfundenem PDF und Test ergänzen.
 - `src/speicher/` `dienst.ts` ist die einzige Stelle mit SQL. Läuft in `worker.ts`; die Oberfläche nutzt `client.ts`.
   Ablage: SQLite im privaten Dateisystem des Browsers (OPFS), nur ein Tab gleichzeitig.
 - `src/ui/` React ohne weitere Bibliotheken, Navigation über den URL-Hash.
@@ -50,5 +54,5 @@ Annahmen: `ALNGroupNo`/`ALNSerNo` (Grund-/Alternativposition), `HourIt`, `NotApp
 ## Etappen
 
 1. Grundgerüst und GAEB-Import (umgesetzt, Abnahme offen) · 2. Datenbank, Suche, Preise · 3. Dialog und LV offene Bauweise ·
-4. Export · 5. Sanierung · 6. PDF-Import · 7. Copilot-Brücke, Prüfbericht, Anleitung.
+4. Export · 5. Sanierung · 6. PDF-Import (vorgezogen, umgesetzt, Abnahme offen) · 7. Copilot-Brücke, Prüfbericht, Anleitung.
 Nach jeder Etappe Tests zeigen und auf Freigabe warten.

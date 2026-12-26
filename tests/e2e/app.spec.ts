@@ -1,5 +1,6 @@
 import { expect, type Page, test as basis } from '@playwright/test';
 import { BEISPIEL_LV, gaebXml, grossesLv } from '../../src/beispiel/generator.ts';
+import { beispielPdf } from '../../src/beispiel/pdf.ts';
 
 /** Jeder Test schlägt fehl, sobald die App eine fremde Adresse anspricht oder ein Skriptfehler auftritt. */
 const test = basis.extend<{ waechter: void }>({
@@ -13,6 +14,13 @@ const test = basis.extend<{ waechter: void }>({
   }, { auto: true }],
 });
 
+const waehlePdf = (page: Page, name: string, inhalt: Uint8Array) => page.locator('input[type=file]').first().setInputFiles({ name, mimeType: 'application/pdf', buffer: Buffer.from(inhalt) });
+const gezeichnet = (page: Page) => expect.poll(() => page.locator('canvas').evaluate((c: HTMLCanvasElement) => {
+  const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+  let n = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3]! > 0 && d[i]! < 100) n++;
+  return n;
+})).toBeGreaterThan(500);
 const datei = (name: string, inhalt: string) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(inhalt) });
 const waehle = (page: Page, name: string, inhalt: string) => page.locator('input[type=file]').first().setInputFiles(datei(name, inhalt));
 const speichere = async (page: Page) => {
@@ -181,4 +189,102 @@ test('kein seitliches Scrollen auf schmalem Handy', async ({ page }) => {
     await page.waitForTimeout(200);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), ziel).toBeLessThanOrEqual(0);
   }
+});
+
+/** Falscher Gesamtpreis bei 01.02.0060; gleich lang, damit das PDF gültig bleibt. */
+const fehlerPdf = () => Buffer.from(Buffer.from(beispielPdf(BEISPIEL_LV)).toString('latin1').replace('(3.412,47)', '(3.421,47)'), 'latin1');
+
+test('PDF prüfen, korrigieren, speichern und erneut öffnen', async ({ page }) => {
+  await page.goto('#/import');
+  await waehlePdf(page, 'angebot.pdf', fehlerPdf());
+  await expect(page.getByText('17 Positionen')).toBeVisible();
+  await expect(page.getByText('Abweichung', { exact: false }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Nächste unsichere Position' }).click();
+  while (!(await page.locator('.pdfpos[open] .oz').innerText()).includes('01.02.0060')) await page.getByRole('button', { name: 'Nächste unsichere Position' }).click();
+  await expect(page.getByText('Die Rechnung ergibt 3.412,47 €, eingetragen sind 3.421,47 €.')).toBeVisible();
+  await page.getByRole('button', { name: 'Im PDF zeigen' }).click();
+  await gezeichnet(page);
+  await expect(page.locator('.fundstelle')).toBeInViewport();
+  const breite = async () => (await page.locator('canvas').boundingBox())!.width;
+  const vorher = await breite();
+  await page.getByRole('button', { name: 'Seite vergrößern' }).click();
+  await gezeichnet(page);
+  expect(await breite()).toBeGreaterThan(vorher * 2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Erkannt', exact: true }).click();
+  await page.getByLabel('Gesamtpreis', { exact: true }).fill('3.412,47');
+  await expect(page.getByText('Die Rechnung ergibt')).toHaveCount(0);
+
+  // Zwischenstand übersteht das Schließen der App.
+  await page.goto('#/lvs');
+  await page.reload();
+  await page.goto('#/import');
+  await page.getByRole('button', { name: 'Prüfung fortsetzen' }).click();
+  await expect(page.getByText('159.871,80 €')).toHaveCount(2);
+  await expect(page.locator('.m-fehler')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Weiter zu Prüfergebnis und Angaben' }).click();
+  await page.getByRole('button', { name: 'LV speichern' }).click();
+  await expect(page.getByText('Bitte wählen Sie die Preisart')).toBeVisible();
+  await page.getByLabel('Preisart').selectOption('auftrag');
+  await speichere(page);
+  await page.getByText('Erdarbeiten').click();
+  await page.locator('.position summary').first().click();
+  await expect(page.getByText(/Quelle: PDF, Seite \d/).first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Erkannte Positionen korrigieren' }).click();
+  await page.getByRole('button', { name: 'Prüfung fortsetzen' }).click();
+  await page.getByRole('button', { name: 'Weiter zu Prüfergebnis und Angaben' }).click();
+  await page.getByRole('button', { name: 'Korrektur speichern' }).click();
+  await expect(page).toHaveURL(/#\/lv\/1$/);
+  await page.goto('#/lvs');
+  await expect(page.locator('.lvs a')).toHaveCount(1);
+});
+
+test('PDF ohne Textebene und defektes PDF werden abgelehnt, danach geht ein gutes', async ({ page }) => {
+  await page.goto('#/import');
+  await waehlePdf(page, 'scan.pdf', beispielPdf(BEISPIEL_LV, { nurBild: true }));
+  await expect(page.getByRole('alert')).toContainText('Texterkennung ist in dieser Version nicht enthalten');
+  await page.getByRole('button', { name: 'Andere Datei wählen' }).click();
+  await waehlePdf(page, 'kaputt.pdf', Buffer.from('%PDF-1.4 kaputt'));
+  await expect(page.getByRole('alert')).toContainText('lässt sich nicht öffnen');
+  await page.getByRole('button', { name: 'Andere Datei wählen' }).click();
+  await page.getByRole('button', { name: 'Beispiel PDF' }).click();
+  await expect(page.getByText('17 Positionen')).toBeVisible();
+});
+
+test('PDF-Prüfung ohne Netz, im Querformat nebeneinander, ohne seitliches Scrollen', async ({ page, context }) => {
+  await page.goto('');
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await context.setOffline(true);
+  await page.setViewportSize({ width: 860, height: 412 });
+  await page.goto('#/import');
+  await page.getByRole('button', { name: 'Beispiel PDF' }).click();
+  await gezeichnet(page);
+  await expect(page.locator('.pdfpos').first()).toBeVisible();
+  const [l, r] = [await page.locator('.seitenbild').boundingBox(), await page.locator('.erkannt').boundingBox()];
+  expect(l!.x + l!.width).toBeLessThanOrEqual(r!.x);
+  for (const b of [860, 320]) {
+    await page.setViewportSize({ width: b, height: 640 });
+    if (b === 320) await page.locator('.pdfpos summary').first().click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
+test('großes PDF bleibt bedienbar', async ({ page }) => {
+  await page.goto('#/import');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const start = Date.now();
+  await waehlePdf(page, 'gross.pdf', beispielPdf(grossesLv(1000)));
+  await expect(page.getByText('1.000 Positionen')).toBeVisible({ timeout: 30_000 });
+  const gelesen = Date.now();
+  await page.locator('.pdfpos summary').first().click();
+  await page.getByLabel('Ordnungszahl').press('End');
+  const t = Date.now();
+  await page.getByLabel('Einheit', { exact: true }).fill('St');
+  await expect(page.getByLabel('Einheit', { exact: true })).toHaveValue('St');
+  console.log(`PDF mit 1.000 Positionen: Lesen ${gelesen - start} ms, eine Eingabe ${Date.now() - t} ms`);
 });

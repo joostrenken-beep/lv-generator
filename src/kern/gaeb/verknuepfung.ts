@@ -1,6 +1,6 @@
 import { flach, type Gliederung, type LvDokument, type Meldung, type Position } from '../typen.ts';
 import { menge as alsMenge } from '../zahl.ts';
-import { ozSchluessel } from './importer.ts';
+import { ozSchluessel } from '../ordnung.ts';
 
 export interface Verknuepfung {
   dokument: LvDokument;

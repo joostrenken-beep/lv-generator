@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BEISPIEL_LV, type BPhase, gaebXml, grossesLv, summeCent } from '../../src/beispiel/generator.ts';
 import { diagnosebericht } from '../../src/kern/gaeb/diagnose.ts';
-import { importiereGaeb, ozSchluessel } from '../../src/kern/gaeb/importer.ts';
+import { importiereGaeb } from '../../src/kern/gaeb/importer.ts';
+import { ozSchluessel } from '../../src/kern/ordnung.ts';
 import { pruefeSummen, summiere } from '../../src/kern/gaeb/summen.ts';
 import { brauchtTexte, verknuepfe } from '../../src/kern/gaeb/verknuepfung.ts';
 import { flach, ImportFehler, type LvDokument } from '../../src/kern/typen.ts';

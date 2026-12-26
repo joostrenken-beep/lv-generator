@@ -20,7 +20,7 @@ export function Detail({ id }: { id: number }) {
       <section className="karte">
         <dl>
           <dt>Art</dt><dd>{PHASE[lv.phase]}</dd>
-          {lv.phase !== '83' && <>
+          {lv.preisart !== 'ohne' && <>
             <dt>Preise</dt><dd>{PREISART[lv.preisart]}, Stand {monat(lv.preisstand)}</dd>
             {lv.bieter && <><dt>Bieter (intern)</dt><dd>{lv.bieter}</dd></>}
             <dt>Summe laut Datei</dt><dd className="betrag">{geld(lv.summeAngegeben)}</dd>
@@ -29,18 +29,19 @@ export function Detail({ id }: { id: number }) {
           <dt>Quelle</dt><dd className="umbruch">{lv.dateiname}, eingelesen am {datum(lv.importiertAm)}</dd>
         </dl>
         <Knopf art="text" aktion={() => setBearbeiten(!bearbeiten)}>{bearbeiten ? 'Bearbeiten schließen' : 'Angaben bearbeiten'}</Knopf>
-        {bearbeiten && <MetadatenFormular start={lv} projekte={[]} ohnePreise={lv.phase === '83'} text="Änderungen speichern"
+        {bearbeiten && <MetadatenFormular start={lv} projekte={[]} ohnePreise={lv.preisart === 'ohne'} text="Änderungen speichern"
           speichere={async (m) => { await dienst.aendereMetadaten(id, m); setBearbeiten(false); neu(); }} />}
       </section>
-      {lv.phase !== '83' && <Nachverknuepfen lv={lv} fertig={neu} />}
+      {lv.preisart !== 'ohne' && <Nachverknuepfen lv={lv} fertig={neu} />}
       <h3>Prüfergebnis</h3>
       <Meldungen liste={d.meldungen} />
       <h3>Positionen</h3>
       {d.vorbemerkungen.length > 0 && <details className="gliederung"><summary><span className="name">Vorbemerkungen</span></summary>{d.vorbemerkungen.map((v, i) => <p className="langtext" key={i}>{v}</p>)}</details>}
-      {d.gliederung.map((g) => <Titel key={g.id} g={g} offen={d.gliederung.length < 4 && g.unter.length > 0} preise={lv.phase !== '83'} />)}
+      {d.gliederung.map((g) => <Titel key={g.id} g={g} offen={d.gliederung.length < 4 && g.unter.length > 0} preise={lv.preisart !== 'ohne'} />)}
       <h3>Weitere Aktionen</h3>
-      <SchemaPruefung id={id} />
-      <Diagnose lade={() => dienst.diagnoseLv(id)} />
+      {lv.phase === 'pdf'
+        ? <Knopf aktion={async () => { await dienst.entwurfAusLv(id); gehe('/import'); }}>Erkannte Positionen korrigieren</Knopf>
+        : <><SchemaPruefung id={id} /><Diagnose lade={() => dienst.diagnoseLv(id)} /></>}
       <Loeschen lv={lv} />
     </>
   );
@@ -81,6 +82,7 @@ function Position({ p, preise }: { p: PosZeile; preise: boolean }) {
         </span>
       </summary>
       <p className="langtext">{p.langtext || 'Kein Langtext vorhanden.'}</p>
+      {p.seite && <p className="neben">Quelle: PDF, Seite {p.seite}</p>}
       {p.bieterangaben.map((b) => <p key={b.kennung} className="neben">Bieterangabe {b.kennung}: {b.vortext} {b.antwort || 'offen'} {b.nachtext}</p>)}
     </details>
   );

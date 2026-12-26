@@ -15,7 +15,7 @@ export function pruefeDateiformat(dateiname: string, bytes: Uint8Array): void {
   const endung = dateiname.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? '';
 
   if (kopf.startsWith('%PDF'))
-    throw new ImportFehler('format-pdf', 'Das ist eine PDF-Datei. Der PDF-Import folgt in einer späteren Version. Bitte verwenden Sie die GAEB-Datei (X83, X84 oder X86).');
+    throw new ImportFehler('format-pdf', 'Das ist eine PDF-Datei. PDF-Dateien werden über die Prüfansicht eingelesen.');
   if (kopf.startsWith('PK'))
     throw new ImportFehler('format-zip', 'Das ist ein ZIP-Archiv oder eine Office-Datei. Bitte entpacken Sie das Archiv und wählen Sie die GAEB-Datei (X83, X84 oder X86) aus.');
   if (/^#begin\s*\[\s*gaeb/i.test(kopf) || /^p8\d$/.test(endung))

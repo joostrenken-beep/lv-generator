@@ -10,7 +10,7 @@ export function Liste() {
     return (
       <section className="leer">
         <h2>Noch keine LVs vorhanden</h2>
-        <p>Lesen Sie eine GAEB-Datei (X83, X84 oder X86) ein. Zum Ausprobieren gibt es erfundene Beispieldateien.</p>
+        <p>Lesen Sie eine GAEB-Datei (X83, X84 oder X86) oder ein PDF ein. Zum Ausprobieren gibt es erfundene Beispieldateien.</p>
         <Knopf art="haupt" aktion={() => gehe('/import')}>LV einlesen</Knopf>
       </section>
     );
@@ -27,9 +27,9 @@ export function Liste() {
               {eigene.map((l) => (
                 <li key={l.id}><a href={`#/lv/${l.id}`}>
                   <span className="titel">{l.bezeichnung}</span>
-                  <span className="neben">{PHASE[l.phase]} · {anzahl(l.anzahl, 'Position', 'Positionen')}{l.phase !== '83' && ` · ${PREISART[l.preisart]}, Stand ${monat(l.preisstand)}`}</span>
+                  <span className="neben">{PHASE[l.phase]} · {anzahl(l.anzahl, 'Position', 'Positionen')}{l.preisart !== 'ohne' && ` · ${PREISART[l.preisart]}, Stand ${monat(l.preisstand)}`}</span>
                   <span className="zeile">
-                    {l.phase === '83' ? <span className="neben">ohne Preise</span> : <b className="betrag">{geld(l.summeGerechnet)}</b>}
+                    {l.preisart === 'ohne' ? <span className="neben">ohne Preise</span> : <b className="betrag">{geld(l.summeGerechnet)}</b>}
                     {l.fehler > 0 ? <span className="marke fehler">{l.fehler} Fehler</span> : l.warnungen > 0 ? <span className="marke warnung">{anzahl(l.warnungen, 'Warnung', 'Warnungen')}</span> : <span className="marke gut">ohne Befund</span>}
                   </span>
                 </a></li>

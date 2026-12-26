@@ -96,3 +96,37 @@ legend { padding: 0; }
 .position > p { padding: 0 .4rem; }
 .langtext { white-space: pre-line; overflow-wrap: anywhere; }
 .diagnose pre { max-height: 20rem; overflow: auto; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 6px; padding: .75rem; font-size: .8rem; }
+
+textarea { display: block; width: 100%; margin-top: .25rem; padding: .5rem .6rem; font: inherit; font-weight: 400; color: inherit; background: var(--flaeche); border: 1px solid var(--neben); border-radius: 6px; resize: vertical; }
+.seitenwahl { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .5rem; padding: .4rem 0; background: var(--grund); }
+.umschalter { display: flex; flex: 1 1 100%; border: 1px solid var(--akzent); border-radius: 6px; overflow: hidden; }
+.umschalter button { flex: 1; min-height: 44px; border: 0; background: var(--flaeche); color: var(--akzent); font: inherit; font-weight: 600; cursor: pointer; }
+.umschalter button[aria-pressed=true] { background: var(--haupt); color: var(--auf-haupt); }
+.umschalter button:focus-visible { outline-offset: -4px; }
+.zeigt-pdf .erkannt, .zeigt-liste .seitenbild { display: none; }
+.ausschnitt { overflow: auto; }
+.blatt.gross { width: 220%; }
+.blatt { position: relative; background: #fff; border: 1px solid var(--linie); }
+.blatt canvas { display: block; width: 100%; height: auto; }
+.fundstelle { position: absolute; left: 1%; right: 1%; border: 2px solid #0d6875; background: rgb(13 104 117 / .14); border-radius: 3px; pointer-events: none; }
+.pdfpos { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; margin: .5rem 0; scroll-margin: 7rem; }
+.pdfpos.pruefen { border-color: var(--gelb); }
+.pdfpos > summary { display: grid; gap: .2rem; justify-items: start; padding: .75rem .9rem; cursor: pointer; list-style: none; overflow-wrap: anywhere; }
+.pdfpos > summary::-webkit-details-marker { display: none; }
+.pdfpos .marke { white-space: normal; }
+.pdfpos > .formular { padding: .25rem .9rem .9rem; }
+.unsicher { color: var(--gelb); }
+.unsicher input, .unsicher select, .unsicher textarea { border: 2px solid var(--gelb); background: var(--gelb-f); color: var(--text); }
+.paar { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.haken { display: flex; align-items: center; gap: .6rem; min-height: 44px; }
+.haken input { width: 1.4rem; min-height: 1.4rem; margin: 0; }
+.titelfeld { display: block; margin: .75rem 0; }
+.entfernt summary { min-height: 44px; padding: .6rem 0; cursor: pointer; }
+@media (min-width: 700px) {
+  main:has(.pruefansicht) { max-width: 80rem; }
+  .umschalter, .nur-schmal { display: none; }
+  .pruefansicht { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+  .pruefansicht .erkannt, .pruefansicht .seitenbild { display: block; }
+  .pruefansicht .seitenbild { position: sticky; top: 4rem; }
+  .ausschnitt { max-height: calc(100vh - 12.5rem); }
+}

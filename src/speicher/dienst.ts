@@ -6,6 +6,7 @@ import { pruefeSummen, summiere } from '../kern/gaeb/summen.ts';
 import { brauchtTexte, verknuepfe } from '../kern/gaeb/verknuepfung.ts';
 import { type Bieterangabe, flach, type Gliederung, ImportFehler, type LvDokument, type Meldung, type Positionsart } from '../kern/typen.ts';
 import { alsText } from '../kern/zahl.ts';
+import { baueDokument, type ErkanntesLv } from '../kern/pdf/erkennung.ts';
 import { Datenfehler } from './fehler.ts';
 import { MIGRATIONEN } from './migrationen.ts';
 import { entschluessele, verschluessele } from './sicherung.ts';
@@ -26,7 +27,7 @@ export interface LvZeile extends Metadaten {
 }
 export interface PosZeile {
   id: number; oz: string; kurztext: string; langtext: string; menge: string | null; einheit: string;
-  ep: string | null; gp: string | null; art: Positionsart; pauschal: boolean; inSumme: boolean; bieterangaben: Bieterangabe[];
+  ep: string | null; gp: string | null; art: Positionsart; pauschal: boolean; inSumme: boolean; bieterangaben: Bieterangabe[]; seite: number | null;
 }
 export interface GlZeile { id: number; oz: string; bezeichnung: string; istLos: boolean; hinweise: string[]; summe: string | null; unter: GlZeile[]; positionen: PosZeile[] }
 export interface LvDetail { lv: LvZeile; vorbemerkungen: string[]; gliederung: GlZeile[]; meldungen: Meldung[] }
@@ -39,6 +40,7 @@ export interface Importvorschau {
   x83: { id: number; bezeichnung: string; treffer: number }[];
   verknuepftMit: number | null;
 }
+export interface Entwurf { dateiname: string; bytes: Bytes; erkannt: ErkanntesLv; ersetzt: number | null }
 export interface Status { dauerhaft: boolean; anzahlLvs: number; letzteSicherung: string | null; ungesichert: boolean }
 
 /** Umgebung des Speichers: im Browser die dauerhafte Ablage, in Tests der Arbeitsspeicher. */
@@ -144,7 +146,11 @@ export class Dienst {
   async speichere(dateiname: string, bytes: Bytes, m: Metadaten, basisId: number | null): Promise<number> {
     this.pruefeMetadaten(m);
     const { roh, dok, meldungen } = this.lies(dateiname, bytes, basisId);
-    const dateiHash = await sha256(bytes), hash = await inhaltHash(roh);
+    return this.legeAn(dateiname, bytes, m, basisId, dok, await inhaltHash(roh), meldungen, null);
+  }
+
+  private async legeAn(dateiname: string, bytes: Bytes, m: Metadaten, basisId: number | null, dok: LvDokument, hash: string, meldungen: Meldung[], erkannt: ErkanntesLv | null): Promise<number> {
+    const dateiHash = await sha256(bytes);
     const vorhanden = this.db.selectValue('SELECT bezeichnung FROM quell_lv WHERE datei_hash = ?', [dateiHash]);
     if (vorhanden) throw new Datenfehler(`Diese Datei wurde bereits importiert: „${vorhanden}“.`);
 
@@ -156,16 +162,68 @@ export class Dienst {
         [projekt, basisId, dateiname, dok.phase, dok.version, m.bezeichnung.trim(), m.preisstand || null, m.vergabeart, m.preisart, m.bieter.trim(),
           JSON.stringify(dok.vorbemerkungen), alsText(dok.summe), summiere(dok.gliederung).gerechnet.toFixed(2),
           [...flach(dok.gliederung)].length, new Date().toISOString(), dateiHash, hash]);
-      this.fuege('INSERT INTO quell_datei VALUES (?, ?)', [lv, bytes]);
+      this.fuege('INSERT INTO quell_datei (lv_id, inhalt, erkannt) VALUES (?, ?, ?)', [lv, bytes, erkannt && JSON.stringify(erkannt)]);
       this.schreibeInhalt(lv, dok.gliederung, meldungen);
       this.geaendert();
       return lv;
     });
   }
 
+  /** Prüft vor dem Speichern eines PDF auf bereits vorhandene LVs. */
+  async pruefePdf(bytes: Bytes, summe: string, anzahl: number, ersetzt: number | null): Promise<Importvorschau['doppelt']> {
+    const d = this.alle<{ bezeichnung: string }>('SELECT bezeichnung FROM quell_lv WHERE datei_hash = ? AND id IS NOT ?', [await sha256(bytes), ersetzt])[0];
+    if (d) return { art: 'datei', bezeichnung: d.bezeichnung };
+    // Dasselbe LV könnte schon als GAEB-Datei vorliegen: gleiche Summe und gleiche Anzahl.
+    const i = Number(summe) === 0 ? undefined
+      : this.alle<{ bezeichnung: string }>('SELECT bezeichnung FROM quell_lv WHERE summe_gerechnet = ? AND anzahl = ? AND id IS NOT ?', [summe, anzahl, ersetzt])[0];
+    return i ? { art: 'inhalt', bezeichnung: i.bezeichnung } : null;
+  }
+
+  /** Speichert ein geprüftes PDF-LV oder ersetzt den Inhalt eines vorhandenen. */
+  async speicherePdf(dateiname: string, bytes: Bytes, m: Metadaten, erkannt: ErkanntesLv, ersetzt: number | null): Promise<number> {
+    this.pruefeMetadaten(m);
+    const dok = baueDokument(erkannt);
+    const meldungen = [...dok.meldungen, ...pruefeSummen(dok)];
+    const hash = await inhaltHash(dok);
+    let id = ersetzt;
+    if (id === null) id = await this.legeAn(dateiname, bytes, m, null, dok, hash, meldungen, erkannt);
+    else {
+      const lv = id;
+      this.db.transaction(() => {
+        this.db.exec({ sql: 'DELETE FROM quell_gliederung WHERE lv_id = ?', bind: [lv] });
+        this.db.exec({ sql: 'DELETE FROM import_meldung WHERE lv_id = ?', bind: [lv] });
+        this.db.exec({
+          sql: 'UPDATE quell_lv SET summe_angegeben = ?, summe_gerechnet = ?, anzahl = ?, vorbemerkungen = ?, inhalt_hash = ? WHERE id = ?',
+          bind: [alsText(dok.summe), summiere(dok.gliederung).gerechnet.toFixed(2), erkannt.positionen.length, JSON.stringify(dok.vorbemerkungen), hash, lv],
+        });
+        this.db.exec({ sql: 'UPDATE quell_datei SET erkannt = ? WHERE lv_id = ?', bind: [JSON.stringify(erkannt), lv] });
+        this.schreibeInhalt(lv, dok.gliederung, meldungen);
+      });
+      this.aendereMetadaten(lv, m);
+    }
+    this.loescheEntwurf();
+    return id;
+  }
+
+  entwurf(): Entwurf | null {
+    const z = this.alle<{ dateiname: string; inhalt: Bytes; erkannt: string; ersetzt_lv_id: number | null }>('SELECT * FROM pdf_entwurf')[0];
+    return z ? { dateiname: z.dateiname, bytes: z.inhalt, erkannt: JSON.parse(z.erkannt), ersetzt: z.ersetzt_lv_id } : null;
+  }
+  beginneEntwurf(dateiname: string, bytes: Bytes, erkannt: ErkanntesLv): void {
+    this.db.exec({ sql: 'INSERT OR REPLACE INTO pdf_entwurf VALUES (1, ?, ?, ?, NULL)', bind: [dateiname, bytes, JSON.stringify(erkannt)] });
+  }
+  aktualisiereEntwurf(erkannt: ErkanntesLv): void {
+    this.db.exec({ sql: 'UPDATE pdf_entwurf SET erkannt = ?', bind: [JSON.stringify(erkannt)] });
+  }
+  /** Öffnet ein gespeichertes PDF-LV erneut zur Korrektur. */
+  entwurfAusLv(id: number): void {
+    this.db.exec({ sql: 'INSERT OR REPLACE INTO pdf_entwurf SELECT 1, dateiname, inhalt, erkannt, id FROM quell_lv JOIN quell_datei ON lv_id = id WHERE id = ? AND erkannt IS NOT NULL', bind: [id] });
+  }
+  loescheEntwurf(): void { this.db.exec('DELETE FROM pdf_entwurf'); }
+
   private schreibeInhalt(lv: number, gl: Gliederung[], meldungen: Meldung[]): void {
     const pos = this.db.prepare(`INSERT INTO quell_position (lv_id, gliederung_id, reihenfolge, oz, kurztext, langtext, menge, einheit, ep, gp, art,
-      pauschal, in_summe, grundgruppe, nachlass_prozent, bieterangaben) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+      pauschal, in_summe, grundgruppe, nachlass_prozent, bieterangaben, seite) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
     const mel = this.db.prepare('INSERT INTO import_meldung (lv_id, schwere, code, text, oz, zeile) VALUES (?,?,?,?,?,?)');
     try {
       const geh = (liste: Gliederung[], eltern: number | null): void => liste.forEach((g, i) => {
@@ -173,7 +231,7 @@ export class Dienst {
           [lv, eltern, i, g.oz, g.bezeichnung, g.istLos ? 1 : 0, JSON.stringify(g.hinweise), alsText(g.summe)]);
         g.positionen.forEach((p, j) => {
           pos.bind([lv, id, j, p.oz, p.kurztext, p.langtext, alsText(p.menge), p.einheit, alsText(p.ep), alsText(p.gp), p.art,
-            p.pauschal ? 1 : 0, p.inSumme ? 1 : 0, p.grundgruppe, alsText(p.nachlassProzent), JSON.stringify(p.bieterangaben)]).stepReset();
+            p.pauschal ? 1 : 0, p.inSumme ? 1 : 0, p.grundgruppe, alsText(p.nachlassProzent), JSON.stringify(p.bieterangaben), p.seite ?? null]).stepReset();
         });
         geh(g.untergliederung, id);
       });
@@ -218,6 +276,7 @@ export class Dienst {
   private pruefeMetadaten(m: Metadaten): void {
     if (!m.projekt.trim()) throw new Datenfehler('Bitte geben Sie einen Projektnamen an.');
     if (!m.bezeichnung.trim()) throw new Datenfehler('Bitte geben Sie eine Bezeichnung für das LV an.');
+    if (!['angebot', 'auftrag', 'schaetzung', 'ohne'].includes(m.preisart)) throw new Datenfehler('Bitte wählen Sie die Preisart: Angebot, Auftrag oder eigene Schätzung.');
     if (m.preisstand && !/^\d{4}-(0[1-9]|1[0-2])$/.test(m.preisstand)) throw new Datenfehler('Der Preisstand ist ungültig. Bitte Monat und Jahr angeben.');
   }
   private projektId(m: Metadaten): number {

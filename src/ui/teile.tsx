@@ -65,7 +65,7 @@ export function MetadatenFormular({ start, projekte, ohnePreise, text, speichere
       <small>Vorschlag aus dem Datum in der Datei. Bitte prüfen, maßgebend ist der Zeitpunkt der Preisbildung.</small>
       <label>Vergabeart<select {...feld('vergabeart')}><option value="">noch unbekannt</option>{VERGABE.map((x) => <option key={x}>{x}</option>)}</select></label>
       {!ohnePreise && <>
-        <label>Preisart<select {...feld('preisart')}>{['angebot', 'auftrag', 'schaetzung'].map((x) => <option key={x} value={x}>{PREISART[x]}</option>)}</select></label>
+        <label>Preisart<select {...feld('preisart')}>{!m.preisart && <option value="">Bitte wählen</option>}{['angebot', 'auftrag', 'schaetzung'].map((x) => <option key={x} value={x}>{PREISART[x]}</option>)}</select></label>
         <label>Bieter (nur intern)<input {...feld('bieter')} autoComplete="off" /></label>
       </>}
       {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}

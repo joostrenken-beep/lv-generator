@@ -65,4 +65,13 @@ export const MIGRATIONEN: string[] = [
 
   CREATE TABLE schema_datei (name TEXT PRIMARY KEY, inhalt BLOB NOT NULL);
   `,
+  `
+  ALTER TABLE quell_position ADD COLUMN seite INTEGER;   -- Fundstelle im PDF
+  ALTER TABLE quell_datei ADD COLUMN erkannt TEXT;       -- vom Nutzer geprüfter Stand der PDF-Erkennung (JSON)
+  -- Höchstens eine angefangene PDF-Prüfung, damit beim Schließen der App nichts verloren geht.
+  CREATE TABLE pdf_entwurf (
+    id INTEGER PRIMARY KEY CHECK (id = 1), dateiname TEXT NOT NULL, inhalt BLOB NOT NULL,
+    erkannt TEXT NOT NULL, ersetzt_lv_id INTEGER REFERENCES quell_lv(id) ON DELETE CASCADE
+  );
+  `,
 ];

@@ -13,4 +13,5 @@ schemata/
 *.[pP]8[0-9]
 *.lvsicherung
 *.sqlite*
+*.[pP][dD][fF]
 /daten/

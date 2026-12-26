@@ -1,4 +1,4 @@
-import type { Gliederung, LvDokument, Meldung, Position } from '../typen.ts';
+import { flach, type Gliederung, type LvDokument, type Meldung, type Position } from '../typen.ts';
 import { Dez, euro, rundeGeld } from '../zahl.ts';
 
 /** Rechnerischer Gesamtpreis oder null, wenn Menge oder Einheitspreis fehlen. */
@@ -32,9 +32,14 @@ export function summiere(gl: Gliederung[]): Summe {
   return { gerechnet, ohnePreis };
 }
 
+export const hatPreise = (dok: LvDokument): boolean =>
+  [...flach(dok.gliederung)].some(({ position: p }) => p.ep !== null || p.gp !== null);
+
 /** Prüft Menge × EP = GP, Titelsummen und Gesamtsumme. Ändert nichts am Dokument. */
 export function pruefeSummen(dok: LvDokument, verknuepft = false): Meldung[] {
   if (dok.phase === '83') return [];
+  // PDF einer Ausschreibung ohne Preise: nichts zu prüfen.
+  if (dok.phase === 'pdf' && !hatPreise(dok)) return [];
   // Eine X84 enthält keine Positionsarten. Ohne X83 zählen Alternativ- und Bedarfspositionen
   // scheinbar mit; eine Abweichung ist dann kein belegter Fehler.
   const artenUnbekannt = dok.phase === '84' && !verknuepft;
@@ -57,7 +62,8 @@ export function pruefeSummen(dok: LvDokument, verknuepft = false): Meldung[] {
       const soll = rechneGp(p);
       const basis = { oz: p.oz, ...(p.zeile && { zeile: p.zeile }) };
       if (p.gp === null) {
-        if (soll !== null) m.push({ ...basis, schwere: 'hinweis', code: 'gp-fehlt', text: `Der Gesamtpreis fehlt in der Datei. Für die Summenprüfung wird mit ${euro(soll)} gerechnet.` });
+        // Im PDF steht bei „nur Einheitspreis“ üblicherweise kein Gesamtpreis.
+        if (soll !== null && (p.inSumme || dok.phase !== 'pdf')) m.push({ ...basis, schwere: 'hinweis', code: 'gp-fehlt', text: `Der Gesamtpreis fehlt in der Datei. Für die Summenprüfung wird mit ${euro(soll)} gerechnet.` });
         continue;
       }
       // Nur mit EP prüfbar; fehlende EP meldet bereits der Import.

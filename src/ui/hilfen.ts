@@ -8,7 +8,7 @@ export const anzahl = (n: number, eins: string, viele: string) => `${n.toLocaleS
 export const monat = (s: string) => (s ? `${s.slice(5, 7)}/${s.slice(0, 4)}` : 'unbekannt');
 export const datum = (iso: string) => new Date(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
-export const PHASE: Record<string, string> = { 83: 'X83 Ausschreibung', 84: 'X84 Angebot', 86: 'X86 Auftrag' };
+export const PHASE: Record<string, string> = { 83: 'X83 Ausschreibung', 84: 'X84 Angebot', 86: 'X86 Auftrag', pdf: 'PDF' };
 export const PREISART: Record<string, string> = { angebot: 'Angebot', auftrag: 'Auftrag', schaetzung: 'Eigene Schätzung', ohne: 'Ohne Preise' };
 
 export function useDaten<T>(lade: () => Promise<T>, abh: unknown[]): { wert?: T; fehler?: string; neu: () => void } {

@@ -1,6 +1,6 @@
 import type { Dez } from './zahl.ts';
 
-export type Phase = '81' | '82' | '83' | '84' | '85' | '86';
+export type Phase = '81' | '82' | '83' | '84' | '85' | '86' | 'pdf';
 
 export type Positionsart = 'normal' | 'grund' | 'alternativ' | 'bedarf' | 'zuschlag' | 'stundenlohn';
 
@@ -50,6 +50,8 @@ export interface Position {
   nachlassProzent: Dez | null;
   bieterangaben: Bieterangabe[];
   zeile?: number;
+  /** Seite im PDF */
+  seite?: number;
 }
 
 export interface Gliederung {
