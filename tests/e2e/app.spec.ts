@@ -288,3 +288,30 @@ test('großes PDF bleibt bedienbar', async ({ page }) => {
   await expect(page.getByLabel('Einheit', { exact: true })).toHaveValue('St');
   console.log(`PDF mit 1.000 Positionen: Lesen ${gelesen - start} ms, eine Eingabe ${Date.now() - t} ms`);
 });
+
+test('Sammelgruppe aus PDF bilden, zurücknehmen und speichern', async ({ page }) => {
+  const lv = structuredClone(BEISPIEL_LV);
+  lv.titel = [{ nr: '01', name: 'Kanal', unter: [{ nr: '01', name: 'Rohre', pos: [
+    { nr: '0010', kurz: 'Steinzeugrohre verlegen', menge: 1000, einheit: 'XX', ep: 0 },
+    { nr: '0020', kurz: 'DN 200', menge: 10000, einheit: 'm', ep: 5000 }, { nr: '0030', kurz: 'DN 250', menge: 20000, einheit: 'm', ep: 6000 }] }] }];
+  // Mengenzeile der ersten Position durch gleich lange Leerzeichen ersetzen: nur noch eine Überschrift.
+  const pdf = Buffer.from(Buffer.from(beispielPdf(lv)).toString('latin1').replace(/\(1,000\)( Tj ET\n.*?)\(XX\)( Tj ET\n.*?)\(0,00\)( Tj ET\n.*?)\(0,00\)/, '(     )$1(  )$2(    )$3(    )'), 'latin1');
+  await page.goto('#/import');
+  await waehlePdf(page, 'gruppe.pdf', pdf);
+  await page.locator('.pdfpos', { hasText: 'Steinzeugrohre' }).locator('summary').click();
+  await page.getByRole('button', { name: 'Als Sammelgruppe führen' }).click();
+  await expect(page.getByLabel('Sammelgruppe 01.01.0010')).toHaveValue('Steinzeugrohre verlegen');
+  await expect(page.locator('.pdfpos')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Doch eine Einzelposition' }).click();
+  await expect(page.locator('.pdfpos')).toHaveCount(3);
+  await page.locator('.pdfpos', { hasText: 'Steinzeugrohre' }).locator('summary').click();
+  await page.getByRole('button', { name: 'Als Sammelgruppe führen' }).click();
+  if (process.env.BILDER) await page.screenshot({ path: `${process.env.BILDER}/gruppe.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Weiter zu Prüfergebnis und Angaben' }).click();
+  await expect(page.getByText('Keine Auffälligkeiten gefunden.')).toBeVisible();
+  await page.getByLabel('Preisart').selectOption('angebot');
+  await speichere(page);
+  await page.getByText('Rohre', { exact: true }).click();
+  await page.getByText('Steinzeugrohre verlegen').click();
+  await expect(page.locator('.position', { hasText: 'DN 250' })).toContainText('1.200,00 €');
+});

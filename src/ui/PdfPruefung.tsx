@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { hatPreise, pruefeSummen, rechneGp, summiere } from '../kern/gaeb/summen.ts';
-import { baueDokument, type ErkannterTitel, type ErkanntePosition, type ErkanntesLv, erkenneLv, type Feld, feldnamen, pdfDiagnose } from '../kern/pdf/erkennung.ts';
+import { alsGruppe, baueDokument, gruppeAufloesen, koennteGruppeSein, type ErkannterTitel, type ErkanntePosition, type ErkanntesLv, erkenneLv, type Feld, feldnamen, pdfDiagnose } from '../kern/pdf/erkennung.ts';
 import type { PdfSeite } from '../kern/pdf/zeilen.ts';
-import { ImportFehler, POSITIONSART_NAME, type Positionsart } from '../kern/typen.ts';
+import { ozSchluessel } from '../kern/ordnung.ts';
+import { type Gliederung, ImportFehler, POSITIONSART_NAME, type Positionsart } from '../kern/typen.ts';
 import { alsEingabe, alsText, Dez, euro, leseDeutscheZahl } from '../kern/zahl.ts';
 import { leseSeiten, oeffnePdf, type PdfDokument } from '../pdf/lesen.ts';
 import { dienst } from '../speicher/client.ts';
@@ -106,7 +107,27 @@ function Positionen({ doc, e, setE, name, weiter, verwirf, diagnose }: {
   };
 
   const hier = e.positionen.filter((p) => p.seite === seite);
-  const titel = e.titel.filter((t) => t.seite === seite);
+  const summen = useMemo(() => {
+    const m = new Map<string, Gliederung>();
+    const geh = (g: Gliederung) => { m.set(ozSchluessel(g.oz), g); g.untergliederung.forEach(geh); };
+    dok.gliederung.forEach(geh);
+    return m;
+  }, [dok]);
+  const preise = hatPreise(dok);
+  // Titel und Sammelgruppen stehen jeweils vor ihrer ersten Position auf dieser Seite.
+  const gezeigt = new Set<ErkannterTitel>();
+  const ueber = (p: ErkanntePosition): ErkannterTitel[] => {
+    const t = (p.gruppe ?? p.oz.split('.').slice(0, -1).join('.')).split('.');
+    return t.flatMap((_, i) => {
+      const s = ozSchluessel(t.slice(0, i + 1).join('.'));
+      const x = e.titel.find((y) => ozSchluessel(y.oz) === s);
+      if (!x || gezeigt.has(x)) return [];
+      gezeigt.add(x);
+      return [x];
+    });
+  };
+  const titelfeld = (t: ErkannterTitel) => <TitelFeld key={t.oz} t={t} g={preise ? summen.get(ozSchluessel(t.oz)) : undefined} hier={t.seite === seite}
+    aendere={(neu) => setE({ ...e, titel: e.titel.map((x) => (x === t ? { ...x, ...neu } : x)) })} loese={() => setE(gruppeAufloesen(e, t))} />;
   return (
     <>
       <h2>PDF prüfen</h2>
@@ -136,10 +157,11 @@ function Positionen({ doc, e, setE, name, weiter, verwirf, diagnose }: {
       <div className={`pruefansicht zeigt-${ansicht}`}>
         <Seitenbild doc={doc} seite={seite} markiert={gewaehlt?.seite === seite ? gewaehlt : null} sichtbar={ansicht} />
         <div className="erkannt">
-          {titel.map((t) => <TitelFeld key={t.oz} t={t} aendere={(neu) => setE({ ...e, titel: e.titel.map((x) => (x === t ? { ...x, ...neu } : x)) })} />)}
           {hier.length === 0 && <p className="neben">Auf dieser Seite beginnt keine Position.</p>}
-          {hier.map((p) => <PositionKarte key={p.id} p={p} offen={offen === p.id} oeffne={(an) => setOffen(an ? p.id : null)} aendere={(neu) => aendere(p.id, neu)}
-            zeigePdf={() => setAnsicht('pdf')} loesche={() => { setE({ ...e, positionen: e.positionen.filter((x) => x !== p) }); setOffen(null); }} fuegeEin={() => fuegeEin(p)} />)}
+          {hier.map((p) => <Fragment key={p.id}>{ueber(p).map(titelfeld)}<PositionKarte p={p} gruppen={e.titel}
+            alsGruppe={koennteGruppeSein(e, p) ? () => { setE(alsGruppe(e, p)); setOffen(null); } : null} offen={offen === p.id} oeffne={(an) => setOffen(an ? p.id : null)} aendere={(neu) => aendere(p.id, neu)}
+            zeigePdf={() => setAnsicht('pdf')} loesche={() => { setE({ ...e, positionen: e.positionen.filter((x) => x !== p) }); setOffen(null); }} fuegeEin={() => fuegeEin(p)} /></Fragment>)}
+          {e.titel.filter((t) => t.seite === seite && !gezeigt.has(t)).map(titelfeld)}
           {hier.length === 0 && <Knopf art="text" aktion={() => fuegeEin(null)}>Position hinzufügen</Knopf>}
         </div>
       </div>
@@ -190,8 +212,17 @@ function Seitenbild({ doc, seite, markiert, sichtbar }: { doc: PdfDokument; seit
   );
 }
 
-function TitelFeld({ t, aendere }: { t: ErkannterTitel; aendere: (n: Partial<ErkannterTitel>) => void }) {
-  return <label className="titelfeld"><span>Titel {t.oz}</span><input value={t.bezeichnung} onChange={(x) => aendere({ bezeichnung: x.target.value })} /></label>;
+function TitelFeld({ t, g, hier, aendere, loese }: { t: ErkannterTitel; g: Gliederung | undefined; hier: boolean; aendere: (n: Partial<ErkannterTitel>) => void; loese: () => void }) {
+  const gerechnet = g && summiere([g]).gerechnet;
+  const passt = !g?.summe || g.summe.eq(gerechnet!);
+  return (
+    <div className="titelfeld">
+      {hier ? <label>{t.ausPosition ? 'Sammelgruppe' : 'Titel'} {t.oz}<input value={t.bezeichnung} onChange={(x) => aendere({ bezeichnung: x.target.value })} /></label>
+        : <b>{t.oz} {t.bezeichnung} <span className="neben">(ab Seite {t.seite})</span></b>}
+      {gerechnet && <small className={passt ? '' : 'unsicher'}>{g.summe ? `Summe laut PDF ${euro(g.summe)}, gerechnet ${euro(gerechnet)}` : `Summe gerechnet ${euro(gerechnet)}, im PDF keine Summe gefunden`}</small>}
+      {hier && t.ausPosition && <Knopf art="text" aktion={loese}>Doch eine Einzelposition</Knopf>}
+    </div>
+  );
 }
 
 function Zahlfeld({ name, wert, unsicher, aendere }: { name: string; wert: string | null; unsicher: boolean; aendere: (w: string | null) => void }) {
@@ -209,8 +240,8 @@ function Zahlfeld({ name, wert, unsicher, aendere }: { name: string; wert: strin
   );
 }
 
-function PositionKarte({ p, offen, oeffne, aendere, zeigePdf, loesche, fuegeEin }: {
-  p: ErkanntePosition; offen: boolean; oeffne: (an: boolean) => void; aendere: (n: Partial<ErkanntePosition>) => void; zeigePdf: () => void; loesche: () => void; fuegeEin: () => void;
+function PositionKarte({ p, gruppen, alsGruppe, offen, oeffne, aendere, zeigePdf, loesche, fuegeEin }: {
+  p: ErkanntePosition; gruppen: ErkannterTitel[]; alsGruppe: (() => void) | null; offen: boolean; oeffne: (an: boolean) => void; aendere: (n: Partial<ErkanntePosition>) => void; zeigePdf: () => void; loesche: () => void; fuegeEin: () => void;
 }) {
   const dez = (s: string | null) => (s === null ? null : new Dez(s));
   const soll = rechneGp({ menge: dez(p.menge), ep: dez(p.ep), art: p.art, pauschal: p.pauschal, nachlassProzent: null } as Parameters<typeof rechneGp>[0]);
@@ -233,6 +264,7 @@ function PositionKarte({ p, offen, oeffne, aendere, zeigePdf, loesche, fuegeEin 
         {p.unsicher.length > 0 && <span className="marke warnung">Prüfen: {feldnamen(p.unsicher)}</span>}
       </summary>
       {offen && <div className="formular">
+        {alsGruppe && <Hinweis art="warnung"><p>Hier stehen weder Menge noch Preis. Ist das die Überschrift einer Sammelgruppe, werden ihr die folgenden Positionen zugeordnet.</p><Knopf aktion={alsGruppe}>Als Sammelgruppe führen</Knopf></Hinweis>}
         <label className={kl('oz')}>Ordnungszahl<input value={p.oz} onChange={(x) => setze('oz', { oz: x.target.value })} /></label>
         <label className={kl('kurztext')}>Kurztext<textarea rows={2} value={p.kurztext} onChange={(x) => setze('kurztext', { kurztext: x.target.value })} /></label>
         {ersteZeile && <Knopf art="text" aktion={() => setze('kurztext', { kurztext: `${p.kurztext} ${ersteZeile}`.trim(), langtext: rest.join('\n') })}>Erste Langtextzeile zum Kurztext nehmen</Knopf>}
@@ -248,6 +280,8 @@ function PositionKarte({ p, offen, oeffne, aendere, zeigePdf, loesche, fuegeEin 
         {soll !== null && p.gp !== null && !passt && <Hinweis art="fehler">Die Rechnung ergibt {euro(soll)}, eingetragen sind {euro(dez(p.gp))}.</Hinweis>}
         <label className={kl('art')}>Positionsart<select value={p.art} onChange={(x) => { const art = x.target.value as Positionsart; setze('art', { art, inSumme: art !== 'alternativ' && art !== 'bedarf' }); }}>
           {Object.entries(POSITIONSART_NAME).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+        {gruppen.some((t) => t.ausPosition) && <label>Gehört zu<select value={p.gruppe ?? ''} onChange={(x) => aendere({ gruppe: x.target.value || undefined })}>
+          <option value="">Titel laut Ordnungszahl</option>{gruppen.filter((t) => t.ausPosition).map((t) => <option key={t.oz} value={t.oz}>{t.oz} {t.bezeichnung}</option>)}</select></label>}
         <label className="haken"><input type="checkbox" checked={p.inSumme} onChange={(x) => aendere({ inSumme: x.target.checked })} />Gesamtpreis zählt zur Summe</label>
         <div className="reihe">
           {p.unsicher.length > 0 && <Knopf art="haupt" aktion={() => aendere({ unsicher: [] })}>Angaben stimmen</Knopf>}

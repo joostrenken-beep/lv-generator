@@ -13,10 +13,15 @@ export interface ErkanntePosition {
   art: Positionsart; pauschal: boolean; inSumme: boolean;
   /** Fundstelle: erste Seite und senkrechter Bereich dort */
   seite: number; oben: number; unten: number;
+  /** OZ der Sammelgruppe, wenn sie sich nicht aus der eigenen OZ ergibt (vom Nutzer zugeordnet) */
+  gruppe?: string;
   /** Felder, die der Nutzer noch prüfen muss */
   unsicher: Feld[];
 }
-export interface ErkannterTitel { oz: string; bezeichnung: string; hinweise: string[]; summe: string | null; seite: number }
+export interface ErkannterTitel { oz: string; bezeichnung: string; hinweise: string[]; summe: string | null; seite: number;
+  /** Vom Nutzer aus dieser Position ohne Menge gebildete Sammelgruppe; erlaubt das Zurücknehmen */
+  ausPosition?: ErkanntePosition;
+}
 export interface ErkanntesLv {
   projektname: string; bieter: string; datum: string; vorbemerkungen: string[];
   titel: ErkannterTitel[]; positionen: ErkanntePosition[]; summe: string | null; meldungen: Meldung[];
@@ -115,7 +120,21 @@ export function erkenneLv(seiten: PdfSeite[], dateiname: string): ErkanntesLv {
   const mehr = koepfe.slice(0, grenze).filter((k): k is Kopf => !!k && !k.mitWort && k.teile.length >= 2);
   const spalte = haeufigster(mehr.map((k) => Math.round(k.x / 3)));
   const inSpalte = (k: Kopf) => spalte !== undefined && Math.abs(k.x - spalte * 3) <= 6;
-  const tiefe = haeufigster(mehr.filter(inSpalte).map((k) => k.teile.length)) ?? 0;
+  // Sammelgruppen und LVs mit unterschiedlich tiefer Gliederung: Welche Nummern haben eine eigene Mengenzeile,
+  // und welche stehen über solchen Nummern?
+  const kandidat = (k: Kopf | null | undefined): k is Kopf => !!k && !k.mitWort && k.teile.length >= 2 && inSpalte(k);
+  const eigeneMenge = (i: number) => {
+    for (let j = i; j < grenze && (j === i || !kandidat(koepfe[j])); j++) if ((sucheMenge(zeilen[j]!)?.punkte ?? 0) >= 1) return true;
+    return false;
+  };
+  const uebergeordnet = new Set<string>();
+  for (let i = 0; i < grenze; i++) {
+    const k = koepfe[i];
+    if (kandidat(k) && eigeneMenge(i)) for (let n = 1; n < k.teile.length; n++) uebergeordnet.add(ozSchluessel(k.teile.slice(0, n).join('.')));
+  }
+  // Übliche Tiefe: maßgebend sind Nummern mit eigener Menge, ersatzweise alle.
+  const tiefe = haeufigster(koepfe.slice(0, grenze).flatMap((k, i) => (kandidat(k) && eigeneMenge(i) ? [k.teile.length] : [])))
+    ?? haeufigster(mehr.filter(inSpalte).map((k) => k.teile.length)) ?? 0;
   // Reine Nummern („10“, „20“) als Positionsnummern kommen vor, sind aber ohne Titel nicht sicher zu trennen.
   if (tiefe === 0) throw new ImportFehler('pdf-keine-oz', 'Im PDF wurden keine Ordnungszahlen gefunden. Das Layout wird nicht erkannt. Bitte verwenden Sie die GAEB-Datei oder senden Sie den Diagnosebericht.');
 
@@ -132,6 +151,17 @@ export function erkenneLv(seiten: PdfSeite[], dateiname: string): ErkanntesLv {
   };
   const gilt = (k: Kopf, i: number): 'position' | 'titel' | null => {
     if (!inSpalte(k) && !k.mitWort) return null;
+    const s = ozSchluessel(k.teile.join('.'));
+    // Nummer ohne eigene Menge, unter der weitere Positionen stehen: Sammelgruppe.
+    if (kandidat(k) && k.teile.length >= tiefe && k.rest !== '' && uebergeordnet.has(s) && !eigeneMenge(i) && vergleiche(k.teile, letzter) > 0) return 'titel';
+    // Abweichende Tiefe: nur mit eigener Menge, in aufsteigender Folge, unter bekanntem Titel und nicht mitten in einer
+    // Position, deren Menge noch fehlt. Sonst ist es eine Aufzählung im Langtext.
+    if (kandidat(k) && k.teile.length !== tiefe && !(k.teile.length < tiefe && uebergeordnet.has(s))) {
+      const eltern = k.teile.slice(0, -1).join('.');
+      const bekannt = titel.get(ozSchluessel(eltern))?.oz === eltern || ozSchluessel(letzter.slice(0, k.teile.length - 1).join('.')) === ozSchluessel(eltern);
+      const fertig = ziel.art !== 'pos' || ziel.z.some((z) => (sucheMenge(z)?.punkte ?? 0) >= 1);
+      if (bekannt && fertig && eigeneMenge(i) && vergleiche(k.teile, letzter) > 0) return 'position';
+    }
     if (k.teile.length === tiefe && !k.mitWort) {
       const datum = k.teile.length === 3 && /^(19|20)\d\d$/.test(k.teile[2]!) && +k.teile[1]! <= 12;
       const gleicherTitel = ozSchluessel(k.teile.slice(0, -1).join('.')) === ozSchluessel(letzter.slice(0, tiefe - 1).join('.'));
@@ -140,7 +170,7 @@ export function erkenneLv(seiten: PdfSeite[], dateiname: string): ErkanntesLv {
       if (vergleiche(k.teile, letzter) <= 0 && !blockHatMenge(i)) return null;
       return 'position';
     }
-    if (k.teile.length < tiefe && k.rest !== '' && (k.mitWort || vollstaendig.has(ozSchluessel(k.teile.join('.'))))) {
+    if (k.teile.length < tiefe && k.rest !== '' && (k.mitWort || vollstaendig.has(s) || uebergeordnet.has(s))) {
       // „3 Stück liefern“ im Text ist kein Titel: Nummer muss zur Reihenfolge passen.
       if (!k.mitWort && letzter.length && vergleiche(k.teile, letzter.slice(0, k.teile.length)) < 0) return null;
       if (!k.mitWort && k.teile.length === 1 && titel.has(ozSchluessel(k.teile[0]!))) return null;
@@ -218,6 +248,7 @@ export function erkenneLv(seiten: PdfSeite[], dateiname: string): ErkanntesLv {
   const gpRand = haeufigster(positionen.flatMap((p) => p.zeilen).filter((z) => (sucheMenge(z)?.gp ?? null) !== null).map((z) => Math.round(z.segmente.at(-1)!.x2 / 4)));
 
   // 4. Felder je Position.
+  const textNachMenge: string[] = [];
   const erkannt = positionen.map(({ kopf, zeilen: zs }, n): ErkanntePosition => {
     const unsicher = new Set<Feld>();
     const oz = kopf.teile.join('.');
@@ -235,6 +266,7 @@ export function erkenneLv(seiten: PdfSeite[], dateiname: string): ErkanntesLv {
     let { menge, einheit, ep, gp } = f ?? { menge: null, einheit: '', ep: null, gp: null };
     let art: Positionsart = 'normal', inSumme = true;
     const textzeilen: { t: string; schrift: string }[] = [];
+    let nachMenge = false;
     zs.forEach((z, j) => {
       let t = ohneKopf[j]!;
       if (j === bester && f) {
@@ -247,7 +279,9 @@ export function erkenneLv(seiten: PdfSeite[], dateiname: string): ErkanntesLv {
       const e = ohneWaehrung(t).match(EP_MARKE), g = ohneWaehrung(t).match(GP_MARKE);
       if (e || g) { if (e) ep ??= alsZahl(e[1]); if (g) gp ??= alsZahl(g[1]); return; }
       if (t) textzeilen.push({ t, schrift: z.schrift });
+      if (t && f && bester > 0 && j > bester) nachMenge = true;
     });
+    if (nachMenge) textNachMenge.push(oz);
 
     // Kurztext: erste Zeile und Folgezeilen in derselben, abweichenden Schrift (z. B. fett).
     const erste = textzeilen[0];
@@ -276,6 +310,10 @@ export function erkenneLv(seiten: PdfSeite[], dateiname: string): ErkanntesLv {
     return { id: n + 1, oz, kurztext, langtext: textzeilen.slice(kurzEnde).map((x) => x.t).join('\n'), menge, einheit, ep, gp, art, pauschal, inSumme,
       seite: zs[0]!.seite, oben: zs[0]!.y - zs[0]!.hoehe - 1, unten: Math.max(...zs.filter((z) => z.seite === zs[0]!.seite).map((z) => z.y)) + 4, unsicher: [...unsicher] };
   });
+
+  // Schließen die Positionen sonst mit der Mengenzeile ab, ist Text danach auffällig.
+  if (erkannt.length >= 4 && textNachMenge.length <= erkannt.length * 0.3)
+    for (const oz of textNachMenge) meldungen.push({ schwere: 'warnung', code: 'pdf-text-nach-menge', oz, text: 'Nach der Mengenzeile folgt noch Text. Er steht jetzt im Langtext, könnte aber eine Überschrift ohne Nummer für die folgenden Positionen sein.' });
 
   // 5. Preise gegenprüfen. Geht Menge × EP = GP auf, gelten die drei Zahlen als sicher.
   const mitPreisen = erkannt.some((p) => p.ep !== null || p.gp !== null);
@@ -312,6 +350,39 @@ function alsPosition(p: ErkanntePosition): Position {
 const FELDNAME: Record<Feld, string> = { oz: 'Ordnungszahl', kurztext: 'Kurztext', menge: 'Menge', einheit: 'Einheit', ep: 'Einheitspreis', gp: 'Gesamtpreis', art: 'Positionsart' };
 export const feldnamen = (f: Feld[]) => f.map((x) => FELDNAME[x]).join(', ');
 
+const elternOz = (oz: string) => oz.split('.').slice(0, -1).join('.');
+
+/** Ohne Menge und Preis, danach folgen im selben Titel Positionen mit Menge: vermutlich eine Sammelgruppe. */
+export function koennteGruppeSein(e: ErkanntesLv, p: ErkanntePosition): boolean {
+  if (p.menge !== null || p.ep !== null || p.gp !== null || p.gruppe) return false;
+  const n = e.positionen[e.positionen.indexOf(p) + 1];
+  return !!n && n.menge !== null && ozSchluessel(elternOz(n.oz)) === ozSchluessel(elternOz(p.oz));
+}
+
+/** Macht aus einer Position eine Sammelgruppe und ordnet ihr die folgenden Positionen bis zur nächsten ohne Menge zu. */
+export function alsGruppe(e: ErkanntesLv, p: ErkanntePosition): ErkanntesLv {
+  const i = e.positionen.indexOf(p), titel = ozSchluessel(elternOz(p.oz));
+  let ende = i + 1;
+  while (ende < e.positionen.length) {
+    const q = e.positionen[ende]!;
+    if (q.menge === null || q.gruppe || ozSchluessel(elternOz(q.oz)) !== titel) break;
+    ende++;
+  }
+  return {
+    ...e,
+    titel: [...e.titel, { oz: p.oz, bezeichnung: p.kurztext, hinweise: p.langtext ? [p.langtext] : [], summe: null, seite: p.seite, ausPosition: p }],
+    positionen: e.positionen.flatMap((q, j) => (j === i ? [] : [j > i && j < ende ? { ...q, gruppe: p.oz } : q])),
+  };
+}
+
+export function gruppeAufloesen(e: ErkanntesLv, t: ErkannterTitel): ErkanntesLv {
+  if (!t.ausPosition) return e;
+  const i = e.positionen.findIndex((q) => q.gruppe === t.oz);
+  const positionen = e.positionen.map((q) => { if (q.gruppe !== t.oz) return q; const { gruppe: _, ...rest } = q; return rest; });
+  const j = i >= 0 ? i : positionen.findIndex((q) => q.seite > t.seite);
+  return { ...e, titel: e.titel.filter((x) => x !== t), positionen: positionen.toSpliced(j < 0 ? positionen.length : j, 0, t.ausPosition) };
+}
+
 /** Baut aus dem (korrigierten) Erkennungsstand ein LV-Dokument für Prüfung und Speicherung. */
 export function baueDokument(e: ErkanntesLv): LvDokument {
   const dok: LvDokument = {
@@ -335,7 +406,7 @@ export function baueDokument(e: ErkanntesLv): LvDokument {
   const teile = (oz: string) => oz.split('.').map((x) => x.trim()).filter(Boolean);
   for (const t of e.titel) hole(teile(t.oz));
   for (const p of e.positionen) {
-    hole(teile(p.oz).slice(0, -1)).positionen.push(alsPosition(p));
+    hole(teile(p.gruppe ?? '').length ? teile(p.gruppe!) : teile(p.oz).slice(0, -1)).positionen.push(alsPosition(p));
     if (p.unsicher.length) dok.meldungen.push({ schwere: 'warnung', code: 'pdf-unsicher', oz: p.oz, text: `Nicht bestätigt: ${feldnamen(p.unsicher)}.` });
   }
   if (hatPreise(dok))

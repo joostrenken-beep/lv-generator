@@ -120,7 +120,9 @@ textarea { display: block; width: 100%; margin-top: .25rem; padding: .5rem .6rem
 .paar { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .haken { display: flex; align-items: center; gap: .6rem; min-height: 44px; }
 .haken input { width: 1.4rem; min-height: 1.4rem; margin: 0; }
-.titelfeld { display: block; margin: .75rem 0; }
+.titelfeld { margin: 1.1rem 0 .5rem; }
+.titelfeld label, .titelfeld small { display: block; }
+.titelfeld small { margin-top: .25rem; }
 .entfernt summary { min-height: 44px; padding: .6rem 0; cursor: pointer; }
 @media (min-width: 700px) {
   main:has(.pruefansicht) { max-width: 80rem; }

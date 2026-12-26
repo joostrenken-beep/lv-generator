@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BEISPIEL_LV, gaebXml, grossesLv, summeCent } from '../../src/beispiel/generator.ts';
+import { BEISPIEL_LV, type BLv, gaebXml, grossesLv, summeCent } from '../../src/beispiel/generator.ts';
 import { beispielPdf, type PdfLayout } from '../../src/beispiel/pdf.ts';
 import { importiereGaeb } from '../../src/kern/gaeb/importer.ts';
 import { pruefeSummen, summiere } from '../../src/kern/gaeb/summen.ts';
-import { baueDokument, erkenneLv, pdfDiagnose } from '../../src/kern/pdf/erkennung.ts';
+import { alsGruppe, baueDokument, erkenneLv, gruppeAufloesen, koennteGruppeSein, pdfDiagnose } from '../../src/kern/pdf/erkennung.ts';
 import { bereinige, type PdfSeite } from '../../src/kern/pdf/zeilen.ts';
 import { flach, ImportFehler, type LvDokument } from '../../src/kern/typen.ts';
 import { leseSeiten, oeffnePdf } from '../../src/pdf/lesen.ts';
@@ -36,6 +36,60 @@ describe.each<PdfLayout>(['unter', 'zeile', 'marken'])('PDF-Layout „%s“', (l
       expect(p.langtext).not.toMatch(/Übertrag|Seite|Musterstadt|Druckdatum|EUR/);
     }
     expect(summiere(d.gliederung).gerechnet.times(100).toFixed(0)).toBe(summeCent(lv.titel).toString());
+  });
+});
+
+/** Sammelgruppen als eigene Gliederungsstufe neben Einzelpositionen, dazu ein Titel ohne Unterstufe. */
+const GRUPPEN: BLv = {
+  ...BEISPIEL_LV, titel: [
+    { nr: '01', name: 'Baustelle', pos: [{ nr: '0010', kurz: 'Baustelle einrichten', menge: 1000, einheit: 'psch', ep: 100000 }] },
+    { nr: '02', name: 'Kanal', unter: [
+      { nr: '01', name: 'Rohre', unter: [
+        { nr: '0010', name: 'Steinzeugrohre', hinweis: 'Rohre liefern und verlegen.', pos: [
+          { nr: '1', kurz: 'DN 200', menge: 10500, einheit: 'm', ep: 5025 }, { nr: '2', kurz: 'DN 250', lang: ['einschließlich Dichtung'], menge: 20000, einheit: 'm', ep: 6000 }] },
+        { nr: '0020', name: 'Formstücke', pos: [{ nr: '1', kurz: 'Bogen', menge: 4000, einheit: 'St', ep: 3510 }] },
+      ], pos: [{ nr: '0030', kurz: 'Dichtheitsprüfung', menge: 30500, einheit: 'm', ep: 410 }, { nr: '0040', kurz: 'Kamerabefahrung', menge: 30500, einheit: 'm', ep: 380 }] },
+    ] },
+  ],
+};
+const st = (text: string, y: number, x: number, schrift = 'a') => ({ text, x, y, breite: text.length * 5, hoehe: 10, schrift });
+const tabelle = (z: string[][]): PdfSeite[] => [{ breite: 595, hoehe: 842, stuecke: z.flatMap((r, i) => r.flatMap((t, k) => (t ? [st(t, 100 + i * 12, [50, 125, 300, 335, 400, 480][k]!)] : []))) }];
+
+describe('Sammelgruppen', () => {
+  it.each<PdfLayout>(['unter', 'zeile', 'marken'])('ordnet Einzelpositionen mit Masse, EP und GP ihrer Gruppe zu („%s“)', async (layout) => {
+    const e = await lies(beispielPdf(GRUPPEN, { layout })), d = baueDokument(e);
+    expect(e.positionen.map((p) => [p.oz, p.kurztext, p.menge, p.ep, p.gp])).toEqual([
+      ['01.0010', 'Baustelle einrichten', '1', '1000', '1000'],
+      ['02.01.0010.1', 'DN 200', '10.5', '50.25', '527.63'], ['02.01.0010.2', 'DN 250', '20', '60', '1200'], ['02.01.0020.1', 'Bogen', '4', '35.1', '140.4'],
+      ['02.01.0030', 'Dichtheitsprüfung', '30.5', '4.1', '125.05'], ['02.01.0040', 'Kamerabefahrung', '30.5', '3.8', '115.9']]);
+    const rohre = d.gliederung[1]!.untergliederung[0]!;
+    expect(rohre.untergliederung.map((g) => [g.oz, g.bezeichnung, g.hinweise, g.summe?.toFixed(2)])).toEqual([
+      ['02.01.0010', 'Steinzeugrohre', ['Rohre liefern und verlegen.'], '1727.63'], ['02.01.0020', 'Formstücke', [], '140.40']]);
+    expect(rohre.positionen).toHaveLength(2);
+    expect(pruefeSummen(d)).toEqual([]);
+    expect(d.meldungen).toEqual([]);
+  });
+  const gleich = tabelle([['01', 'Kanal'], ['01.0010', 'Steinzeugrohre verlegen'], ['', 'einschließlich Bettung'], ['01.0020', 'DN 200', '10,00', 'm', '50,00', '500,00'], ['01.0030', 'DN 250', '20,00', 'm', '60,00', '1.200,00'],
+    ['01.0040', 'Schächte setzen'], ['01.0050', 'DN 1000', '2,00', 'St', '900,00', '1.800,00']]);
+  it('schlägt Gruppen auf gleicher Nummernstufe nur vor und bildet sie auf Wunsch', () => {
+    const e = erkenneLv(gleich, 'g.pdf');
+    const vor = e.positionen.filter((p) => koennteGruppeSein(e, p));
+    expect(vor.map((p) => p.oz)).toEqual(['01.0010', '01.0040']);
+    const g = alsGruppe(e, vor[0]!);
+    const d = baueDokument(g);
+    expect(d.gliederung[0]!.untergliederung[0]).toMatchObject({ oz: '01.0010', bezeichnung: 'Steinzeugrohre verlegen', hinweise: ['einschließlich Bettung'] });
+    expect(d.gliederung[0]!.untergliederung[0]!.positionen.map((p) => p.oz)).toEqual(['01.0020', '01.0030']);
+    expect(d.gliederung[0]!.positionen.map((p) => p.oz)).toEqual(['01.0040', '01.0050']);
+    expect(summiere(d.gliederung).gerechnet.toFixed(2)).toBe('3500.00');
+    expect(gruppeAufloesen(g, g.titel.at(-1)!)).toEqual(e);
+  });
+  it('meldet Überschriften ohne Nummer', () => {
+    const e = erkenneLv(tabelle([['01', 'Kanal'], ...[1, 2, 3, 4, 5].flatMap((n) => [[`01.00${n}0`, `Leistung ${n}`], ['', '', '2,00', 'St', '5,00', '10,00'], ...(n === 2 ? [['', 'Schachtbauwerke']] : [])])]), 'u.pdf');
+    expect(e.meldungen.map((m) => [m.code, m.oz])).toEqual([['pdf-text-nach-menge', '01.0020']]);
+  });
+  it('hält nummerierte Aufzählungen im Langtext nicht für Unterpositionen', () => {
+    const e = erkenneLv(tabelle([['1', 'Kanal'], ['1.1', 'Erde'], ['1.1.10', 'Graben'], ['1.2', 'mit Verbau'], ['1.3', 'und Handschachtung'], ['', '', '2,00', 'St', '5,00', '10,00'], ['1.1.20', 'Abfuhr', '2,00', 'St', '5,00', '10,00'], ['1.1.30', 'Einbau', '2,00', 'St', '5,00', '10,00']]), 'a.pdf');
+    expect(e.positionen.map((p) => [p.oz, p.gp])).toEqual([['1.1.10', '10'], ['1.1.20', '10'], ['1.1.30', '10']]);
   });
 });
 

@@ -37,6 +37,8 @@ Oberfläche, Ausgaben, Fehlermeldungen und Bezeichner im Code sind deutsch. Zahl
 - `src/kern/pdf/` `zeilen.ts` (Textstücke → Zeilen, Kopf-/Fußzeilen und Überträge entfernen), `erkennung.ts` (Zeilen →
   `ErkanntesLv` mit unsicheren Feldern → `LvDokument`). Reine Regeln. `src/pdf/` kapselt pdf.js.
   Gespeichert wird der vom Nutzer geprüfte Stand (`quell_datei.erkannt`), nie eine erneute Erkennung.
+  Sammelgruppen: Nummer ohne Menge mit tieferen Nummern darunter wird erkannt; auf gleicher Nummernstufe nur Vorschlag
+  (`koennteGruppeSein`), der Nutzer entscheidet. Die OZ bleibt dabei unverändert.
   Preisart ist bei PDF bewusst Pflichtauswahl. Neue Layouts immer mit erfundenem PDF und Test ergänzen.
 - `src/speicher/` `dienst.ts` ist die einzige Stelle mit SQL. Läuft in `worker.ts`; die Oberfläche nutzt `client.ts`.
   Ablage: SQLite im privaten Dateisystem des Browsers (OPFS), nur ein Tab gleichzeitig.
