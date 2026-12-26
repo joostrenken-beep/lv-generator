@@ -184,7 +184,7 @@ test('kein seitliches Scrollen auf schmalem Handy', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await beispiel(page, '86'); await speichere(page);
   for (const t of ['Baustelleneinrichtung', 'Erdarbeiten', 'Rohrleitungen und Schächte']) await page.getByText(t).click();
-  for (const ziel of ['', '#/lvs', '#/import', '#/mehr']) {
+  for (const ziel of ['', '#/lvs', '#/import', '#/mehr', '#/suche', '#/pos/9', '#/gruppen']) {
     if (ziel) await page.goto(ziel);
     await page.waitForTimeout(200);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), ziel).toBeLessThanOrEqual(0);

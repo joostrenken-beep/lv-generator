@@ -169,3 +169,9 @@ export function grossesLv(anzahl: number): BLv {
   }
   return { ...BEISPIEL_LV, projekt: `Belastungstest ${anzahl} Positionen`, nummer: `TEST-${anzahl}`, titel };
 }
+
+/** Drei erfundene Projekte mit denselben Leistungen zu verschiedenen Zeiten und Preisen, zum Ausprobieren der Preisauswertung. */
+export const BEISPIEL_PROJEKTE: BLv[] = ([['A', '2022-02-15', 86], ['B', '2024-03-15', 100], ['C', '2025-10-15', 113]] as const).map(([n, datum, prozent]) => {
+  const preis = (t: BTitel): BTitel => ({ ...t, ...(t.unter && { unter: t.unter.map(preis) }), ...(t.pos && { pos: t.pos.map((p) => ({ ...p, ...(p.ep !== undefined && { ep: Math.round((p.ep * prozent) / 100) }) })) }) });
+  return { ...BEISPIEL_LV, projekt: `Beispielprojekt ${n} (erfunden)`, nummer: `TEST-${n}`, datum, titel: BEISPIEL_LV.titel.map(preis) };
+});

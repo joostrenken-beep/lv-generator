@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { dienst } from '../speicher/client.ts';
 import { MIN_PASSWORT } from '../speicher/sicherung.ts';
 import { datum, fehlertext, gibAus, leseDatei, useDaten } from './hilfen.ts';
+import { Preisindex } from './Preisindex.tsx';
 import { Hinweis, Knopf } from './teile.tsx';
 
 export function Mehr({ geaendert }: { geaendert: () => void }) {
-  return <><h2>Sicherung und Einstellungen</h2><Sichern geaendert={geaendert} /><Wiederherstellen geaendert={geaendert} /><Schemata /><Info /></>;
+  return <><h2>Sicherung und Einstellungen</h2><Sichern geaendert={geaendert} /><Wiederherstellen geaendert={geaendert} /><Preisindex /><Schemata /><Info /></>;
 }
 
 function Sichern({ geaendert }: { geaendert: () => void }) {
@@ -81,7 +82,7 @@ function Schemata() {
 const Info = () => (
   <section className="karte">
     <h3>Über diese App</h3>
-    <p>Stand: Import von GAEB-Dateien und PDF. LVs, Preise und Projekte bleiben auf diesem Gerät; die App baut keine Verbindung zu anderen Servern auf und nutzt keine KI.</p>
+    <p>Stand: Import von GAEB-Dateien und PDF, Suche und Preisauswertung. LVs, Preise und Projekte bleiben auf diesem Gerät; die App baut keine Verbindung zu anderen Servern auf und nutzt keine KI.</p>
     <p>Ergebnisse sind Entwürfe. Die fachliche und vergaberechtliche Prüfung bleibt beim Ingenieur.</p>
   </section>
 );

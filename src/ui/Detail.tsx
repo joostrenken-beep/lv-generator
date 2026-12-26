@@ -82,6 +82,7 @@ function Position({ p, preise }: { p: PosZeile; preise: boolean }) {
         </span>
       </summary>
       <p className="langtext">{p.langtext || 'Kein Langtext vorhanden.'}</p>
+      <p><a href={`#/pos/${p.id}`}>Preise und Merkmale ansehen</a></p>
       {p.seite && <p className="neben">Quelle: PDF, Seite {p.seite}</p>}
       {p.bieterangaben.map((b) => <p key={b.kennung} className="neben">Bieterangabe {b.kennung}: {b.vortext} {b.antwort || 'offen'} {b.nachtext}</p>)}
     </details>

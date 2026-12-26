@@ -1,0 +1,78 @@
+# Einordnung der Positionen und Grenzen der Preisauswertung.
+# status bleibt "fachlich zu prüfen", bis die Fachabteilung die Datei freigibt.
+#
+# Suchwörter: Groß-/Kleinschreibung ist egal. Ein Wort gilt auch als Wortteil ("rohr" findet "Steinzeugrohr").
+# Mit "=" davor zählt nur das ganze Wort ("=PP" findet nicht "Doppelung").
+status: fachlich zu prüfen
+
+leistungsbereiche:
+  Baustelleneinrichtung: [baustelle einrichten, baustelleneinrichtung, baustelle räumen, baustelle vorhalten, bauzaun, baubüro, "=container", beweissicherung]
+  Verkehrssicherung: [verkehrssicherung, verkehrszeichen, sperrung, umleitung, absperrung, lichtsignalanlage, baustellenampel, fußgängerbrücke]
+  Oberflächenaufbruch: [asphalt aufbrechen, asphalt aufnehmen, asphalt fräsen, asphalt schneiden, pflaster aufnehmen, bordstein aufnehmen, oberfläche aufbrechen, beton aufbrechen, oberflächenaufbruch, tragschicht aufnehmen]
+  Erdarbeiten: [erdarbeiten, aushub, ausheben, boden lösen, boden graben, bodenaustausch, rohrgraben, verfüllen, verfüllung, bettung, leitungszone, oberboden, suchgraben, handschachtung]
+  Verbau: [verbau, gleitschienen, spundwand, trägerbohl]
+  Wasserhaltung: [wasserhaltung, grundwasserabsenkung, "=pumpe", pumpensumpf, vakuumanlage, filterbrunnen, dränage]
+  Rohrleitungen: [rohrleitung, rohre, rohr, formstück, kanal herstellen]
+  Schächte: [schacht, schächte, schachtabdeckung, schachtbauwerk]
+  Anschlussleitungen: [anschlussleitung, hausanschluss, grundstücksanschluss, abzweig, anschlusskanal]
+  Oberflächenwiederherstellung: [oberflächenwiederherstellung, tragschicht einbauen, tragschicht herstellen, deckschicht, binderschicht, asphalt einbauen, pflaster verlegen, pflaster herstellen, bordstein setzen, wiederherstellung]
+  Vorarbeiten Sanierung: [kanal reinigen, kanalreinigung, hochdruckreinigung, fräsarbeiten, wurzeln entfernen, ablagerungen entfernen, kalibrier, hindernisse entfernen]
+  Reparatur: [kurzliner, manschette, roboter, partielle reparatur, riss verpressen, injektion]
+  Schlauchlining: [schlauchlin, inliner, anschluss öffnen, anschluss anbinden, hutprofil]
+  Schachtsanierung: [schachtsanierung, schacht beschichten, schacht sanieren, steigeisen erneuern]
+  Prüfungen und Dokumentation: [dichtheitsprüfung, tv-inspektion, tv-untersuchung, kamerabefahrung, optische inspektion, materialprüfung, probenahme, bestandsplan, dokumentation, verdichtungsprüfung]
+  Entsorgung: [entsorgung, entsorgen, deponie, verwertung]
+  Stundenlohnarbeiten: [stundenlohn, facharbeiter, vorarbeiter, "=helfer"]
+
+# Je Merkmal: Bezeichnung und Suchwörter. Nennweite, Tiefenstufe und Wanddicke liest das Programm aus den Zahlen.
+merkmale:
+  Werkstoff:
+    Steinzeug: [steinzeug, "=STZ"]
+    Beton: ["=betonrohr", "=betonrohre", "=beton", "=B-KFW"]
+    Stahlbeton: [stahlbeton, "=STB"]
+    Polymerbeton: [polymerbeton]
+    PVC-U: [pvc]
+    PP: ["=PP", "=PP-HM", polypropylen]
+    PE: ["=PE", "=PE-HD", "=PEHD", "=PE 100", polyethylen]
+    GFK: [gfk]
+    Duktiler Guss: [duktil, gussrohr, "=GGG"]
+  Bodenangabe:
+    Fels: [fels]
+    Bindiger Boden: ["=bindiger", "=bindigen", "=bindigem"]
+    Nichtbindiger Boden: [nichtbindig, "nicht bindig"]
+  Verbauart:
+    Verbauplatten: [verbauplatte, plattenverbau, verbaubox]
+    Gleitschienenverbau: [gleitschiene]
+    Kanaldielen: [kanaldiele, dielenkammer]
+    Spundwand: [spundwand, spundbohl]
+    Trägerbohlwand: [trägerbohl]
+  Belagsart:
+    Asphalt: [asphalt]
+    Pflaster: [pflaster]
+    Betondecke: [betondecke, betonfahrbahn]
+    Platten: [plattenbelag, gehwegplatte]
+    Ungebunden: [ungebunden, wassergebunden, schotterweg]
+  Linerart:
+    GFK-Schlauchliner UV: [uv-härt, uv-licht, lichthärt]
+    Nadelfilzliner warmhärtend: [nadelfilz, warmhärt, dampfhärt]
+    Kurzliner: [kurzliner]
+
+# Schreibweisen derselben Einheit. Nur echte Gleichheiten, keine Umrechnung.
+einheiten:
+  m: [m, lfm, lfdm, lfd.m, lfd m, ldm]
+  m2: [m2, m², qm]
+  m3: [m3, m³, cbm]
+  St: [st, stk, stck, stück]
+  psch: [psch, pausch, pauschal, pa]
+  h: [h, std, stunde, stunden]
+  d: [d, tag, tage]
+  Wo: [wo, woche, wochen]
+  Mt: [mt, mon, monat, monate]
+  t: [t, to]
+  kg: [kg]
+
+auswertung:
+  mindestwerte: 3          # darunter gilt der Median als unsicher
+  ausreisser_faktor: 2     # Preis über dem 2-fachen oder unter der Hälfte des Medians
+  mengen_faktor: 5         # Menge mehr als 5-mal so groß oder klein wie in den Quellen
+  aehnlichkeit: 0.6        # ab diesem Wert (0 bis 1) wird eine Zusammenfassung vorgeschlagen

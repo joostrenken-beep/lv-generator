@@ -62,8 +62,8 @@ async function inhaltHash(d: LvDokument): Promise<string> {
 }
 
 export class Dienst {
-  private db!: Database;
-  private readonly sqlite3: Sqlite3Static;
+  protected db!: Database;
+  protected readonly sqlite3: Sqlite3Static;
   private readonly ablage: Ablage;
   constructor(sqlite3: Sqlite3Static, ablage: Ablage) { this.sqlite3 = sqlite3; this.ablage = ablage; }
 
@@ -77,20 +77,20 @@ export class Dienst {
     this.db.exec('PRAGMA foreign_keys = ON');
   }
 
-  private alle<T = Record<string, SqlValue>>(sql: string, bind: SqlValue[] = []): T[] {
+  protected alle<T = Record<string, SqlValue>>(sql: string, bind: SqlValue[] = []): T[] {
     return this.db.exec({ sql, bind: bind.length ? bind : undefined, rowMode: 'object', returnValue: 'resultRows' }) as unknown as T[];
   }
-  private fuege(sql: string, bind: SqlValue[]): number {
+  protected fuege(sql: string, bind: SqlValue[]): number {
     this.db.exec({ sql, bind });
     return Number(this.sqlite3.capi.sqlite3_last_insert_rowid(this.db));
   }
-  private setze(schluessel: string, wert: string): void {
+  protected setze(schluessel: string, wert: string): void {
     this.db.exec({ sql: 'INSERT INTO einstellung VALUES (?, ?) ON CONFLICT DO UPDATE SET wert = excluded.wert', bind: [schluessel, wert] });
   }
-  private lese(schluessel: string): string | null {
+  protected lese(schluessel: string): string | null {
     return (this.db.selectValue('SELECT wert FROM einstellung WHERE schluessel = ?', [schluessel]) as string | undefined) ?? null;
   }
-  private geaendert(): void { this.setze('ungesichert', '1'); }
+  protected geaendert(): void { this.setze('ungesichert', '1'); }
 
   status(): Status {
     return {
@@ -190,8 +190,7 @@ export class Dienst {
     else {
       const lv = id;
       this.db.transaction(() => {
-        this.db.exec({ sql: 'DELETE FROM quell_gliederung WHERE lv_id = ?', bind: [lv] });
-        this.db.exec({ sql: 'DELETE FROM import_meldung WHERE lv_id = ?', bind: [lv] });
+        this.leere(lv);
         this.db.exec({
           sql: 'UPDATE quell_lv SET summe_angegeben = ?, summe_gerechnet = ?, anzahl = ?, vorbemerkungen = ?, inhalt_hash = ? WHERE id = ?',
           bind: [alsText(dok.summe), summiere(dok.gliederung).gerechnet.toFixed(2), erkannt.positionen.length, JSON.stringify(dok.vorbemerkungen), hash, lv],
@@ -221,7 +220,12 @@ export class Dienst {
   }
   loescheEntwurf(): void { this.db.exec('DELETE FROM pdf_entwurf'); }
 
-  private schreibeInhalt(lv: number, gl: Gliederung[], meldungen: Meldung[]): void {
+  protected leere(lv: number): void {
+    this.db.exec({ sql: 'DELETE FROM quell_gliederung WHERE lv_id = ?', bind: [lv] });
+    this.db.exec({ sql: 'DELETE FROM import_meldung WHERE lv_id = ?', bind: [lv] });
+  }
+
+  protected schreibeInhalt(lv: number, gl: Gliederung[], meldungen: Meldung[]): void {
     const pos = this.db.prepare(`INSERT INTO quell_position (lv_id, gliederung_id, reihenfolge, oz, kurztext, langtext, menge, einheit, ep, gp, art,
       pauschal, in_summe, grundgruppe, nachlass_prozent, bieterangaben, seite) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
     const mel = this.db.prepare('INSERT INTO import_meldung (lv_id, schwere, code, text, oz, zeile) VALUES (?,?,?,?,?,?)');
@@ -305,8 +309,7 @@ export class Dienst {
     const { dateiname, bytes } = this.originaldatei(id);
     const { dok, meldungen } = this.lies(dateiname, bytes, basisId);
     this.db.transaction(() => {
-      this.db.exec({ sql: 'DELETE FROM quell_gliederung WHERE lv_id = ?', bind: [id] });
-      this.db.exec({ sql: 'DELETE FROM import_meldung WHERE lv_id = ?', bind: [id] });
+      this.leere(id);
       this.db.exec({
         sql: 'UPDATE quell_lv SET basis_lv_id = ?, summe_gerechnet = ?, vorbemerkungen = ? WHERE id = ?',
         bind: [basisId, summiere(dok.gliederung).gerechnet.toFixed(2), JSON.stringify(dok.vorbemerkungen), id],

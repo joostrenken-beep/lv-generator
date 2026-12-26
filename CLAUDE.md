@@ -40,7 +40,12 @@ Oberfläche, Ausgaben, Fehlermeldungen und Bezeichner im Code sind deutsch. Zahl
   Sammelgruppen: Nummer ohne Menge mit tieferen Nummern darunter wird erkannt; auf gleicher Nummernstufe nur Vorschlag
   (`koennteGruppeSein`), der Nutzer entscheidet. Die OZ bleibt dabei unverändert.
   Preisart ist bei PDF bewusst Pflichtauswahl. Neue Layouts immer mit erfundenem PDF und Test ergänzen.
-- `src/speicher/` `dienst.ts` ist die einzige Stelle mit SQL. Läuft in `worker.ts`; die Oberfläche nutzt `client.ts`.
+- `src/kern/katalog/` Einordnung (Leistungsbereich, Merkmale), Gruppierungsvorschläge; Wortlisten und Grenzwerte in
+  `regeln/merkmale.yaml` (Status „fachlich zu prüfen“). Handeingaben haben Vorrang und bleiben bei Neuberechnung erhalten.
+  Andere Einheit, Nennweite oder Tiefenstufe, auch nur einseitig bekannt, wird nie gemeinsam vorgeschlagen.
+  Ändert sich das Programm der Einordnung: `EINORDNUNG_FASSUNG` in `src/speicher/katalog.ts` erhöhen.
+- `src/kern/preise/` Median (ein Wert je Projekt), Preisindex. Verschiedene Basisjahre nie mischen.
+- `src/speicher/` `dienst.ts` und `katalog.ts` sind die einzigen Stellen mit SQL. Läuft in `worker.ts`; die Oberfläche nutzt `client.ts`.
   Ablage: SQLite im privaten Dateisystem des Browsers (OPFS), nur ein Tab gleichzeitig.
 - `src/ui/` React ohne weitere Bibliotheken, Navigation über den URL-Hash.
 - `src/beispiel/generator.ts` rechnet Summen absichtlich unabhängig vom Rechenkern (BigInt in Cent).
@@ -55,6 +60,6 @@ Annahmen: `ALNGroupNo`/`ALNSerNo` (Grund-/Alternativposition), `HourIt`, `NotApp
 
 ## Etappen
 
-1. Grundgerüst und GAEB-Import (umgesetzt, Abnahme offen) · 2. Datenbank, Suche, Preise · 3. Dialog und LV offene Bauweise ·
+1. Grundgerüst und GAEB-Import (umgesetzt, Abnahme offen) · 2. Datenbank, Suche, Preise (umgesetzt, Abnahme offen) · 3. Dialog und LV offene Bauweise, dazu Plan hochladen, Maßstab setzen, Haltungen und Anschlüsse antippen ·
 4. Export · 5. Sanierung · 6. PDF-Import (vorgezogen, umgesetzt, Abnahme offen) · 7. Copilot-Brücke, Prüfbericht, Anleitung.
 Nach jeder Etappe Tests zeigen und auf Freigabe warten.

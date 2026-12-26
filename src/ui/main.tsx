@@ -5,6 +5,8 @@ import { dienst } from '../speicher/client.ts';
 import { Detail } from './Detail.tsx';
 import { useDaten, usePfad } from './hilfen.ts';
 import { Import } from './Import.tsx';
+import { Katalogposition } from './Katalog.tsx';
+import { Gruppen, Suche } from './Suche.tsx';
 import { Liste } from './Liste.tsx';
 import { Mehr } from './Mehr.tsx';
 import './stil.css';
@@ -15,7 +17,7 @@ let zeigeNeu: () => void = () => {};
 const aktualisiere = registerSW({ onNeedRefresh: () => zeigeNeu() });
 void navigator.storage?.persist?.();
 
-const TABS = [['/lvs', 'LVs'], ['/import', 'Einlesen'], ['/mehr', 'Mehr']] as const;
+const TABS = [['/lvs', 'LVs'], ['/suche', 'Suche'], ['/import', 'Einlesen'], ['/mehr', 'Mehr']] as const;
 
 function App() {
   const pfad = usePfad();
@@ -23,7 +25,8 @@ function App() {
   useEffect(() => { zeigeNeu = () => setNeueFassung(true); }, []);
   const { wert: s, fehler, neu } = useDaten(() => dienst.status(), [pfad]);
   const lv = pfad.match(/^\/lv\/(\d+)$/);
-  const tab = lv ? '/lvs' : pfad;
+  const pos = pfad.match(/^\/pos\/(\d+)$/);
+  const tab = lv ? '/lvs' : pos || pfad === '/gruppen' ? '/suche' : pfad;
   return (
     <>
       <header><h1>LV-Generator</h1><span>Kanalbau und Kanalsanierung</span></header>
@@ -32,7 +35,7 @@ function App() {
         {s && !s.dauerhaft && <Hinweis art="fehler">Dieser Browser speichert die Daten nicht dauerhaft. Beim Schließen gehen sie verloren. Bitte nicht im privaten Modus verwenden und den Browser aktualisieren.</Hinweis>}
         {s?.ungesichert && s.anzahlLvs > 0 && pfad === '/lvs' && <Hinweis art="warnung">Es gibt ungesicherte Änderungen. <a href="#/mehr">Sicherung erstellen</a></Hinweis>}
         {fehler ? <><Hinweis art="fehler">{fehler}</Hinweis><Knopf aktion={() => location.reload()}>App neu laden</Knopf></>
-          : lv ? <Detail key={lv[1]} id={Number(lv[1])} /> : pfad === '/import' ? <Import /> : pfad === '/mehr' ? <Mehr geaendert={neu} /> : <Liste />}
+          : lv ? <Detail key={lv[1]} id={Number(lv[1])} /> : pos ? <Katalogposition key={pos[1]} id={Number(pos[1])} /> : pfad === '/suche' ? <Suche /> : pfad === '/gruppen' ? <Gruppen /> : pfad === '/import' ? <Import /> : pfad === '/mehr' ? <Mehr geaendert={neu} /> : <Liste />}
       </main>
       <nav aria-label="Hauptbereiche">{TABS.map(([p, n]) => <a key={p} href={`#${p}`} aria-current={tab === p ? 'page' : undefined}>{n}</a>)}</nav>
     </>

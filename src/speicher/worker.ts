@@ -2,7 +2,8 @@
 import '../netzsperre.ts';
 import sqlite3InitModule, { type Sqlite3Static } from '@sqlite.org/sqlite-wasm';
 import { ImportFehler } from '../kern/typen.ts';
-import { type Ablage, Dienst, speicherAblage } from './dienst.ts';
+import { type Ablage, speicherAblage } from './dienst.ts';
+import { KatalogDienst } from './katalog.ts';
 import { Datenfehler } from './fehler.ts';
 
 const DATEI = '/lv.db';
@@ -48,7 +49,7 @@ async function waehleAblage(sqlite3: Sqlite3Static): Promise<Ablage> {
 
 const bereit = (async () => {
   const sqlite3 = await sqlite3InitModule();
-  const dienst = new Dienst(sqlite3, await waehleAblage(sqlite3));
+  const dienst = new KatalogDienst(sqlite3, await waehleAblage(sqlite3));
   await dienst.starte();
   return dienst;
 })();

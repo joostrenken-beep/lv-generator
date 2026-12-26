@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { beispielPdf } from '../beispiel/pdf.ts';
-import { BEISPIEL_LV, type BPhase, gaebXml } from '../beispiel/generator.ts';
+import { BEISPIEL_LV, BEISPIEL_PROJEKTE, type BPhase, gaebXml } from '../beispiel/generator.ts';
 import type { ErkanntesLv } from '../kern/pdf/erkennung.ts';
 import { dienst } from '../speicher/client.ts';
 import type { Importvorschau } from '../speicher/dienst.ts';
@@ -39,6 +39,17 @@ export function Import() {
   };
   const beispiel = (ph: BPhase) => pruefe({ name: `beispiel.x${ph}`, bytes: new TextEncoder().encode(gaebXml(BEISPIEL_LV, ph)) }, null);
 
+  const dreiProjekte = async () => {
+    try {
+      for (const lv of BEISPIEL_PROJEKTE) {
+        const name = `${lv.nummer}.x86`, bytes = new TextEncoder().encode(gaebXml(lv, '86'));
+        const vor = await dienst.pruefeImport(name, bytes, null);
+        if (vor.doppelt?.art !== 'datei') await dienst.speichere(name, bytes, vor.vorschlag, null);
+      }
+      gehe('/gruppen');
+    } catch (e) { setFehler(fehlertext(e)); }
+  };
+
   if (pdf)
     return <Suspense fallback={<p className="laden">PDF-Prüfung wird geladen …</p>}>
       <PdfPruefung key={pdf.name} start={pdf} projekte={(projekte ?? []).map((p) => p.name)} verwirf={async () => { await dienst.loescheEntwurf(); setPdf(null); entwurfNeu(); }} />
@@ -70,6 +81,9 @@ export function Import() {
             <Knopf aktion={() => beispiel('86')}>Beispiel X86</Knopf>
             <Knopf aktion={() => waehle({ name: 'beispiel.pdf', bytes: beispielPdf(BEISPIEL_LV) })}>Beispiel PDF</Knopf>
           </div>
+          <p>Für Suche und Preisauswertung: drei Projekte mit gleichen Leistungen und verschiedenen Preisen. Sie werden sofort gespeichert und lassen sich einzeln wieder löschen.</p>
+          <Knopf aktion={dreiProjekte}>Drei Beispielprojekte laden</Knopf>
+          {!datei && fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
         </section>
       )}
       {laedt && <p className="laden">Datei wird gelesen und geprüft …</p>}

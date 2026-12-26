@@ -74,4 +74,35 @@ export const MIGRATIONEN: string[] = [
     erkannt TEXT NOT NULL, ersetzt_lv_id INTEGER REFERENCES quell_lv(id) ON DELETE CASCADE
   );
   `,
+  `
+  -- Ergebnis der Einordnung. „hand“ enthält nur vom Nutzer geänderte Angaben; sie haben immer Vorrang.
+  CREATE TABLE einordnung (
+    position_id INTEGER PRIMARY KEY REFERENCES quell_position(id) ON DELETE CASCADE,
+    name TEXT NOT NULL, bereich TEXT NOT NULL, einheit TEXT NOT NULL,
+    nennweite TEXT NOT NULL, merkmale TEXT NOT NULL, hand TEXT NOT NULL DEFAULT '{}'
+  );
+  CREATE INDEX einordnung_bereich ON einordnung(bereich);
+
+  -- Volltextsuche mit Wortteilen, damit „rohr“ auch „Steinzeugrohr“ findet.
+  CREATE VIRTUAL TABLE suche USING fts5(name, langtext, titel, tokenize = 'trigram');
+  CREATE TRIGGER einordnung_weg AFTER DELETE ON quell_position BEGIN DELETE FROM suche WHERE rowid = old.id; END;
+
+  -- Vom Nutzer bestätigte Zusammenfassungen.
+  CREATE TABLE katalog_position (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+  CREATE TABLE katalog_zuordnung (
+    position_id INTEGER PRIMARY KEY REFERENCES quell_position(id) ON DELETE CASCADE,
+    katalog_id INTEGER NOT NULL REFERENCES katalog_position(id) ON DELETE CASCADE
+  );
+  CREATE INDEX katalog_zuordnung_k ON katalog_zuordnung(katalog_id);
+  CREATE TABLE katalog_abgelehnt (
+    a INTEGER NOT NULL REFERENCES quell_position(id) ON DELETE CASCADE,
+    b INTEGER NOT NULL REFERENCES quell_position(id) ON DELETE CASCADE, PRIMARY KEY (a, b)
+  ) WITHOUT ROWID;
+  CREATE INDEX katalog_abgelehnt_b ON katalog_abgelehnt(b);
+
+  CREATE TABLE preisindex (
+    reihe TEXT NOT NULL, basisjahr TEXT NOT NULL, quartal TEXT NOT NULL, wert TEXT NOT NULL,
+    PRIMARY KEY (reihe, basisjahr, quartal)
+  ) WITHOUT ROWID;
+  `,
 ];
