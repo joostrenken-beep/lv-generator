@@ -49,7 +49,7 @@ describe('X83', () => {
     expect(d.meldungen).toEqual([]);
   });
   it('hält Bieterfelder offen', () => {
-    expect(pos(d, '01.03.0010').bieterangaben).toEqual([{ kennung: 'a', vortext: 'Angebotenes Fabrikat:', nachtext: '', antwort: '' }]);
+    expect(pos(d, '01.03.0010').bieterangaben).toEqual([{ kennung: '1', vortext: 'Angebotenes Fabrikat:', nachtext: '', antwort: '' }]);
   });
 });
 

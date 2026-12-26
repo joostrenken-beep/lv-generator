@@ -2,7 +2,7 @@ import pdfMake from 'pdfmake/build/pdfmake.min.js';
 import schriften from 'pdfmake/build/vfs_fonts.js';
 import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces.js';
 import { Dez, menge } from '../zahl.ts';
-import { type AusschreibungsLv, type AusschreibungsTitel, datumDeutsch, mitLeerfeld } from './modell.ts';
+import { type AusschreibungsLv, type AusschreibungsTitel, datumDeutsch, mitLeerfeld, auftraggeberZeile } from './modell.ts';
 
 const LEER = '................', FARBE = '#a8b5b5';
 
@@ -30,7 +30,7 @@ export async function schreibePdf(lv: AusschreibungsLv): Promise<Uint8Array<Arra
     pageBreakBefore: (k) => !!k.headlineLevel && !k.pageBreak && (k.startPosition?.top ?? 0) > 700,
     content: [
       { text: 'Leistungsverzeichnis', fontSize: 24, bold: true, margin: [0, 130, 0, 20] }, { text: lv.bezeichnung, fontSize: 16, margin: [0, 0, 0, 35] },
-      ...feld('Nummer', lv.nummer), ...feld('Ort', lv.ort), ...feld('Auftraggeber', lv.auftraggeber), ...feld('Stand', datumDeutsch(lv.datum)),
+      ...feld('Nummer', lv.nummer), ...feld('Ort', lv.ort), ...feld('Auftraggeber', auftraggeberZeile(lv)), ...feld('Stand', datumDeutsch(lv.datum)),
       { text: 'Vom Bieter auszufüllen', bold: true, margin: [0, 90, 0, 15] },
       ...['Bieter (Name, Anschrift)', 'Ort, Datum', 'Unterschrift'].map((x): Content => ({ columns: [{ text: `${x}:`, width: 120 }, { text: '_'.repeat(70), width: '*' }], margin: [0, 0, 0, 22] })),
       { toc: { title: { text: 'Inhaltsverzeichnis', fontSize: 14, bold: true, margin: [0, 0, 0, 8] } }, pageBreak: 'before' },

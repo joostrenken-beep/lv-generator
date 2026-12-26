@@ -1,4 +1,5 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
+import { zipSync } from 'fflate';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BEISPIEL_LV, gaebXml, grossesLv } from '../../src/beispiel/generator.ts';
 import { beispielPdf } from '../../src/beispiel/pdf.ts';
@@ -169,4 +170,12 @@ describe('Sicherung', () => {
     expect(d.listeLvs()).toHaveLength(1);
   });
   it('ist umkehrbar', async () => expect(await entschluessele(await verschluessele(b('äöü'), PASS), PASS)).toEqual(b('äöü')));
+});
+
+it('übernimmt Schemadateien direkt aus dem ZIP von gaeb.de', async () => {
+  const d = await neu(), x = new Uint8Array([60]);
+  d.speichereSchemata([{ name: 'Paket.zip', inhalt: zipSync({ 'ordner/A_83_3.3.xsd': x, 'liesmich.txt': x }) }]);
+  expect(d.schemata()).toEqual(['A_83_3.3.xsd']);
+  expect(() => d.speichereSchemata([{ name: 'leer.zip', inhalt: zipSync({ 'a.txt': x }) }])).toThrow('keine Schemadatei');
+  expect(() => d.speichereSchemata([{ name: 'kaputt.zip', inhalt: x }])).toThrow('nicht öffnen');
 });

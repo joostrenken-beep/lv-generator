@@ -2,7 +2,7 @@ import { strToU8, zipSync } from 'fflate';
 import type { Nachweis } from '../lv/berechnung.ts';
 import { type LvPosition, nummeriere, type Stand } from '../lv/stand.ts';
 import { Dez, rundeGeld } from '../zahl.ts';
-import { ANGABEN_LEER, bereinige, datumDeutsch } from './modell.ts';
+import { ANGABEN_LEER, bereinige, datumDeutsch, nummeriereFelder } from './modell.ts';
 
 const esc = (s: string) => bereinige(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -88,7 +88,7 @@ export function schreibeExcel(name: string, s: Stand, nachweise: Map<string, Nac
   for (const { oz, p } of titel.flatMap((x) => x.positionen)) {
     const h = p.herkunft;
     her.push([t(oz), t(p.kurztext), z(p.ep, p.preisAnnahme ? 'annahme' : 'ep'), t(status(p)), t(p.preisgrund), t(h?.lv ?? 'keine'), t(h?.projekt ?? ''), t(h?.oz ?? ''), t(h?.preisstand ? `${h.preisstand.slice(5)}/${h.preisstand.slice(0, 4)}` : ''), z(h?.ep ?? null, 'ep'), t(p.grund)]);
-    texte.push([t(oz), t(p.kurztext), t(p.langtext || 'fehlt')]);
+    texte.push([t(oz), t(p.kurztext), t(nummeriereFelder(p.langtext) || 'fehlt')]);
     const w = nachweise.get(p.id) ?? [], hand = p.hand.includes('menge') || p.leistung === null;
     mengen.push([t(oz, 'fett'), t(p.kurztext, 'fett'), t(hand ? 'von Hand eingetragen' : '', 'fett'), t(hand && w.length ? 'Der folgende Rechenweg gilt nicht mehr.' : '', 'fett'), t(p.menge === null ? 'fehlt' : `${new Dez(p.menge).toFixed(Math.max(2, new Dez(p.menge).decimalPlaces())).replace('.', ',')} ${p.einheit}`, 'fett')]);
     for (const y of w) mengen.push([null, null, t(y.ort), t(y.schritte.join('\n')), t(y.ergebnis)]);

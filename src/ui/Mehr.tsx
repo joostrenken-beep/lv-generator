@@ -68,7 +68,7 @@ function Schemata() {
   return (
     <section className="karte">
       <h3>GAEB-Schemadateien</h3>
-      <p>Mit den offiziellen Schemadateien (.xsd) von gaeb.de prüft die App, ob eine GAEB-Datei formal richtig ist. Bitte alle Dateien eines Pakets gemeinsam auswählen.</p>
+      <p>Mit den offiziellen Schemadateien prüft die App, ob eine GAEB-Datei formal richtig ist. Sie finden sie auf gaeb.de unter Service, Downloads, GAEB-Datenaustausch. Für die Ausgabe brauchen Sie bei Version 3.3 das „Paket Leistungsverzeichnis“. Das ZIP können Sie direkt laden.</p>
       {!!namen?.length && <ul>{namen.map((n) => <li key={n} className="umbruch">{n}</li>)}</ul>}
       {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
       <label className="dateiwahl"><input type="file" multiple onChange={async (e) => {

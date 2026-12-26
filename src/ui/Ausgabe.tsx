@@ -49,6 +49,9 @@ export function Ausgabe({ d, speichere }: { d: ProjektDetail; speichere: Speiche
         <div className="formular">
           <Eingabe name="Nummer" label="Vergabe- oder LV-Nummer (höchstens 20 Zeichen)" wert={a.nummer} setze={(w) => setze({ nummer: w.slice(0, 20) })} />
           <Eingabe name="Auftraggeber" label="Auftraggeber" wert={a.auftraggeber} setze={(w) => setze({ auftraggeber: w })} />
+          <Eingabe name="Strasse" label="Straße und Hausnummer" wert={a.strasse} setze={(w) => setze({ strasse: w })} />
+          <Eingabe name="Plz" label="Postleitzahl" wert={a.plz} setze={(w) => setze({ plz: w })} />
+          <Eingabe name="Sitz" label="Ort des Auftraggebers" wert={a.sitz} setze={(w) => setze({ sitz: w })} />
           <Langtext key={a.vorbemerkungen} name="Vorbemerkungen" wert={a.vorbemerkungen} setze={(w) => setze({ vorbemerkungen: w })} />
           {!!quellen?.length && <label>Vorbemerkungen aus einem Quell-LV anfügen<select value="" onChange={(e) => { const q = quellen.find((x) => x.id === Number(e.target.value)); if (q) void setze({ vorbemerkungen: [a.vorbemerkungen, q.text].filter(Boolean).join('\n\n') }); }}><option value="">Bitte wählen</option>{quellen.map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}</select></label>}
         </div></section>

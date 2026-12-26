@@ -1,3 +1,4 @@
+import { unzipSync } from 'fflate';
 import { ParseOption, xmlCleanupInputProvider, XmlBufferInputProvider, XmlDocument, XmlLibError, xmlRegisterInputProvider, XsdValidator } from 'libxml2-wasm';
 
 export interface SchemaDatei { name: string; inhalt: Uint8Array }
@@ -7,12 +8,18 @@ export interface SchemaErgebnis {
   fehler: { zeile?: number; text: string }[];
 }
 
+/** gaeb.de bietet die Schemata nur als ZIP an. Übernimmt daraus die .xsd-Dateien, andere Dateien bleiben unverändert. */
+export function entpackeSchemata(dateien: SchemaDatei[]): SchemaDatei[] {
+  return dateien.flatMap((d) => (!/\.zip$/i.test(d.name) ? [d]
+    : Object.entries(unzipSync(d.inhalt, { filter: (f) => /\.xsd$/i.test(f.name) && f.originalSize < 10_000_000 })).map(([n, inhalt]) => ({ name: n.split(/[\\/]/).at(-1)!, inhalt }))));
+}
+
 /** Offizielle Dateinamen: GAEB_DA_XML_83_3.3_2021-05.xsd, dazu GAEB_DA_XML_Lib_… */
 export function waehleSchema(dateien: SchemaDatei[], phase: string, version: string): SchemaDatei | undefined {
   const v = version.replace('.', '\\.');
-  return dateien
-    .filter((d) => new RegExp(`(^|[_X])${phase}_${v}(_|\\.xsd)`, 'i').test(d.name))
-    .sort((a, b) => b.name.localeCompare(a.name))[0];
+  const suche = (muster: string) => dateien.filter((d) => new RegExp(muster, 'i').test(d.name)).sort((a, b) => b.name.localeCompare(a.name))[0];
+  // In Version 3.1 gilt ein gemeinsames Schema für alle Phasen außer X84: „GAEB_DA_XML 3.1 2009-12.xsd“
+  return suche(`(^|[_X])${phase}[_ ]${v}([_ ]|\\.xsd)`) ?? (phase === '84' ? undefined : suche(`^GAEB_DA_XML[_ ]${v}[_ ]`));
 }
 
 const OPT = ParseOption.XML_PARSE_NONET | ParseOption.XML_PARSE_BIG_LINES;

@@ -1,13 +1,15 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { strFromU8, unzipSync } from 'fflate';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BEISPIEL_PROJEKTE, gaebXml } from '../../src/beispiel/generator.ts';
 import { BEISPIEL_STAND } from '../../src/beispiel/projekt.ts';
-import { allePositionen, type AusschreibungsLv, baueAusschreibung, bereinige } from '../../src/kern/ausgabe/modell.ts';
+import { allePositionen, type AusschreibungsLv, baueAusschreibung, bereinige, nummeriereFelder } from '../../src/kern/ausgabe/modell.ts';
 import { schreibePdf } from '../../src/kern/ausgabe/pdf.ts';
 import { schreibeWord } from '../../src/kern/ausgabe/word.ts';
 import { langtextXml, pruefeRuecklesen, schreibeX83 } from '../../src/kern/ausgabe/x83.ts';
 import { importiereGaeb } from '../../src/kern/gaeb/importer.ts';
+import { pruefeGegenSchema } from '../../src/kern/gaeb/schema.ts';
 import { leseText } from '../../src/kern/gaeb/text.ts';
 import { leseXml } from '../../src/kern/gaeb/xmlbaum.ts';
 import { type LvPosition, nummeriere, schaetze, type Stand } from '../../src/kern/lv/stand.ts';
@@ -46,7 +48,7 @@ beforeEach(async () => {
   }
   id = d.legeBeispielAn();
   d.erzeugeLv(id);
-  d.speichereStand(id, { ausgabe: { nummer: 'V-2026-01', auftraggeber: 'Stadtwerke Musterstadt (erfunden)', vorbemerkungen: VORBEMERKUNG, ust: '19' } });
+  d.speichereStand(id, { ausgabe: { nummer: 'V-2026-01', auftraggeber: 'Stadtwerke Musterstadt (erfunden)', strasse: 'Beispielweg 1', plz: '00000', sitz: 'Musterstadt', vorbemerkungen: VORBEMERKUNG, ust: '19' } });
 });
 
 describe('X83', () => {
@@ -56,7 +58,7 @@ describe('X83', () => {
     const soll = nummeriere(s.lv!.titel);
     expect(e.positionen).toBe(alle(s).length);
     expect([...flach(dok.gliederung)].map(({ position: p }) => [p.oz, p.kurztext, p.langtext, p.menge!.toString(), p.einheit, p.ep, p.gp]))
-      .toEqual(soll.flatMap((t) => t.positionen.map(({ oz, p }) => [oz, p.kurztext, bereinige(p.langtext), new Dez(p.menge!).toString(), p.einheit, null, null])));
+      .toEqual(soll.flatMap((t) => t.positionen.map(({ oz, p }) => [oz, p.kurztext, nummeriereFelder(bereinige(p.langtext)), new Dez(p.menge!).toString(), p.einheit, null, null])));
     expect(dok.gliederung.map((g) => [g.oz, g.bezeichnung])).toEqual(soll.map((t) => [t.oz, t.titel.name]));
     expect(dok).toMatchObject({ phase: '83', projektname: 'Beispiel Kanalbau (erfunden)', ort: 'Musterstadt, Beispielstraße', vorbemerkungen: [VORBEMERKUNG], bieter: '', summe: null });
     expect(dok.meldungen.filter((m) => m.schwere !== 'hinweis')).toEqual([]);
@@ -78,6 +80,33 @@ describe('X83', () => {
     expect(pruefeRuecklesen(lv, x)).toEqual([]);
     expect(dok.gliederung.map((g) => [g.oz, g.bezeichnung, g.istLos])).toEqual([['01', 'Los Schmutzwasser', true], ['02', 'Los Regenwasser', true]]);
     expect(allePositionen(lv).at(-2)!.oz).toBe('01.01.10010');
+  });
+  it('hält die Feldgrenzen des GAEB-Schemas ein', () => {
+    alleGeprueft();
+    const s = d.projekt(id).stand, bau = (a: object, name = 'N') => new TextDecoder().decode(schreibeX83(baueAusschreibung(name, { ...s, ausgabe: { ...s.ausgabe!, ...a } }, '2026-01-02')));
+    expect(bau({})).toContain('<OWN><Address><Name1>Stadtwerke Musterstadt (erfunden)</Name1><Street>Beispielweg 1</Street><PCode>00000</PCode><City>Musterstadt</City></Address></OWN>');
+    expect(bau({ auftraggeber: 'Erfundener Zweckverband Abwasserbeseitigung Musterland Nord' })).toContain('<Name1>Erfundener Zweckverband</Name1><Name2>Abwasserbeseitigung Musterland Nord</Name2>');
+    expect(bau({ plz: '' })).not.toContain('<OWN>');
+    expect(bau({}, 'x'.repeat(100))).toContain(`<LblBoQ>${'x'.repeat(60)}</LblBoQ>`);
+    expect(bau({}).match(/MarkLbl="[^"]*"/g)!.every((m) => /"\d+"/.test(m))).toBe(true);
+    aendere((_, i) => (i === 0 ? { einheit: 'Stück' } : i === 1 ? { menge: '100000000' } : {}));
+    expect(sperren().join()).toMatch(/mehr als vier Zeichen.*zu groß für GAEB/);
+  });
+  // Die Schemadateien gehören dem DIN und liegen nicht im Repository. Ordner über GAEB_XSD angeben.
+  const xsd = process.env.GAEB_XSD ?? '';
+  it.skipIf(!existsSync(xsd))('entspricht dem offiziellen Schema', () => {
+    const schemata = readdirSync(xsd).map((name) => ({ name, inhalt: new Uint8Array(readFileSync(`${xsd}/${name}`)) }));
+    d.speichereSchemata(schemata);
+    alleGeprueft();
+    const ok = { status: 'gueltig', fehler: [] };
+    expect(d.x83(id).schema).toMatchObject(ok);
+    const { lv } = d.projekt(id).stand, felder = 'A [Bieterangabe a] und [Bieterangabe b] C.\n\n[Bieterangabe z]';
+    aendere((_, i) => ({ langtext: i % 3 ? felder : '', menge: '99999999.999', einheit: 'psch' }));
+    d.speichereStand(id, { lv: { ...d.projekt(id).stand.lv!, titel: [...d.projekt(id).stand.lv!.titel.map((t) => ({ ...t, los: 'Los 1' })), ...lv!.titel.map((t) => ({ ...t, id: `z${t.id}`, los: 'Los 2' })), { id: 'leer', los: 'Los 2', name: 'Leer', positionen: [] }] }, ausgabe: { nummer: 'N'.repeat(20), auftraggeber: 'Wort '.repeat(30), strasse: 's'.repeat(40), plz: '1'.repeat(20), sitz: 'o'.repeat(40), vorbemerkungen: VORBEMERKUNG, ust: '19' }, antworten: { ...d.projekt(id).stand.antworten, ort: 'q'.repeat(90) } });
+    expect(d.x83(id).schema).toMatchObject(ok);
+    d.speichereStand(id, { ausgabe: { nummer: '', auftraggeber: '', strasse: '', plz: '', sitz: '', vorbemerkungen: '', ust: '19' } });
+    expect(d.x83(id).schema).toMatchObject(ok);
+    for (const version of ['3.2', '3.3', '3.4']) for (const phase of ['83', '84', '86'] as const) expect([version, phase, pruefeGegenSchema(b(gaebXml(BEISPIEL_PROJEKTE[0]!, phase, version)), phase, version, schemata)]).toMatchObject([version, phase, ok]);
   });
   it('das Zurücklesen bemerkt Abweichungen', () => {
     alleGeprueft();
@@ -117,7 +146,7 @@ describe('Ausschreibung enthält nichts Internes', () => {
   it('das Modell hat nur die erlaubten Felder', () => {
     const felder = new Set<string>();
     JSON.parse(dateien.modell!, (k, v: unknown) => { if (k && !/^\d+$/.test(k)) felder.add(k); return v; });
-    expect([...felder].sort()).toEqual(['auftraggeber', 'bezeichnung', 'datum', 'einheit', 'kurztext', 'langtext', 'lose', 'menge', 'name', 'nr', 'nummer', 'ort', 'oz', 'positionen', 'titel', 'vorbemerkungen']);
+    expect([...felder].sort()).toEqual(['auftraggeber', 'bezeichnung', 'datum', 'einheit', 'kurztext', 'langtext', 'lose', 'menge', 'name', 'nr', 'nummer', 'ort', 'oz', 'plz', 'positionen', 'sitz', 'strasse', 'titel', 'vorbemerkungen']);
   });
   it('Word und PDF stimmen in OZ, Texten und Mengen überein', () => {
     const ohne = (t: string) => t.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/\s/g, '');

@@ -1,7 +1,7 @@
 import type { Database, Sqlite3Static, SqlValue } from '@sqlite.org/sqlite-wasm';
 import { diagnosebericht } from '../kern/gaeb/diagnose.ts';
 import { importiereGaeb } from '../kern/gaeb/importer.ts';
-import { pruefeGegenSchema, type SchemaDatei, type SchemaErgebnis } from '../kern/gaeb/schema.ts';
+import { entpackeSchemata, pruefeGegenSchema, type SchemaDatei, type SchemaErgebnis } from '../kern/gaeb/schema.ts';
 import { pruefeSummen, summiere } from '../kern/gaeb/summen.ts';
 import { brauchtTexte, verknuepfe } from '../kern/gaeb/verknuepfung.ts';
 import { type Bieterangabe, flach, type Gliederung, ImportFehler, type LvDokument, type Meldung, type Positionsart } from '../kern/typen.ts';
@@ -340,9 +340,12 @@ export class Dienst {
   }
 
   schemata(): string[] { return this.alle<{ name: string }>('SELECT name FROM schema_datei ORDER BY name').map((z) => z.name); }
-  speichereSchemata(dateien: SchemaDatei[]): void {
+  speichereSchemata(auswahl: SchemaDatei[]): void {
+    let dateien: SchemaDatei[];
+    try { dateien = entpackeSchemata(auswahl); } catch { throw new Datenfehler('Das ZIP-Archiv lässt sich nicht öffnen.'); }
+    if (!dateien.length) throw new Datenfehler('Im ZIP-Archiv ist keine Schemadatei (.xsd).');
     const fremd = dateien.find((d) => !/\.xsd$/i.test(d.name));
-    if (fremd) throw new Datenfehler(`„${fremd.name}“ ist keine Schemadatei (.xsd). ZIP-Archive bitte vorher entpacken.`);
+    if (fremd) throw new Datenfehler(`„${fremd.name}“ ist keine Schemadatei (.xsd oder .zip).`);
     this.db.transaction(() => {
       for (const d of dateien) this.db.exec({ sql: 'INSERT INTO schema_datei VALUES (?, ?) ON CONFLICT DO UPDATE SET inhalt = excluded.inhalt', bind: [d.name, d.inhalt] });
       this.geaendert();

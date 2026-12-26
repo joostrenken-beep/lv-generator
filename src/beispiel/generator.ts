@@ -52,7 +52,7 @@ export function gaebXml(lv: BLv, phase: BPhase, version = '3.3'): string {
 
   const beschreibung = (p: BPos): string => {
     const feld = p.bieterfeld
-      ? `<TextComplement Kind="Bidder" MarkLbl="a"><ComplCaption>${span(p.bieterfeld)}</ComplCaption><ComplBody>${preise && p.bieterantwort ? span(p.bieterantwort) : span('..........')}</ComplBody></TextComplement>`
+      ? `<TextComplement Kind="Bidder" MarkLbl="1">${texte ? `<ComplCaption>${span(p.bieterfeld)}</ComplCaption>` : ''}<ComplBody>${preise && p.bieterantwort ? span(p.bieterantwort) : span('..........')}</ComplBody></TextComplement>`
       : '';
     if (!texte) return feld ? `<Description><CompleteText><DetailTxt>${feld}</DetailTxt></CompleteText></Description>` : '';
     const kurz = `<OutlineText><OutlTxt><TextOutlTxt>${span(p.kurz)}</TextOutlTxt></OutlTxt></OutlineText>`;
@@ -99,7 +99,7 @@ export function gaebXml(lv: BLv, phase: BPhase, version = '3.3'): string {
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA${phase}/${version}">
-<GAEBInfo><Version>${version}</Version><VersDate>2021-05</VersDate><Date>${lv.datum}</Date><Time>12:00:00</Time><ProgSystem>Testdatengenerator</ProgSystem></GAEBInfo>
+<GAEBInfo><Version>${version}</Version><VersDate>${{ '3.2': '2013-10', '3.4': '2026-09' }[version] ?? '2021-05'}</VersDate><Date>${lv.datum}</Date><Time>12:00:00</Time><ProgSystem>Testdatengenerator</ProgSystem></GAEBInfo>
 <PrjInfo><NamePrj>${esc(lv.nummer)}</NamePrj><LblPrj>${esc(lv.projekt)}</LblPrj></PrjInfo>
 <Award><DP>${phase}</DP><AwardInfo><Cur>EUR</Cur><CurLbl>Euro</CurLbl></AwardInfo>
 ${texte ? `<OWN>${adresse('Stadtentwässerung Musterstadt (erfunden)')}</OWN>` : ''}

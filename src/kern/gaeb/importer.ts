@@ -39,12 +39,12 @@ export function leseGaebBaum(wurzel: Knoten): LvDokument {
     meldungen.push({ schwere, code, text, ...(k && { zeile: k.zeile }), ...(oz && { oz }) });
 
   if (/^[12]\./.test(version))
-    throw new ImportFehler('version-alt', `Die Datei hat die GAEB-DA-XML-Version ${version}. Unterstützt werden die Versionen 3.0 bis 3.3. Bitte exportieren Sie das LV in einer neueren Version.`);
+    throw new ImportFehler('version-alt', `Die Datei hat die GAEB-DA-XML-Version ${version}. Unterstützt werden die Versionen 3.0 bis 3.4. Bitte exportieren Sie das LV in einer neueren Version.`);
   if (!PHASEN[phase])
     throw new ImportFehler('phase-nicht-unterstuetzt', phase
       ? `Die Datei hat die Austauschphase X${phase}. Unterstützt werden X83 (Angebotsaufforderung), X84 (Angebotsabgabe) und X86 (Auftragserteilung).`
       : 'In der Datei ist keine Austauschphase angegeben. Unterstützt werden X83, X84 und X86.');
-  if (!/^3\.[0-3]$/.test(version))
+  if (!/^3\.[0-4]$/.test(version))
     melde('warnung', 'version-unbekannt', `Die GAEB-Version „${version || 'ohne Angabe'}“ ist nicht bekannt. Bitte prüfen Sie den Import besonders sorgfältig.`);
 
   const award = kind(wurzel, 'Award');

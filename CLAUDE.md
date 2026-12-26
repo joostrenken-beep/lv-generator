@@ -66,14 +66,15 @@ Oberfläche, Ausgaben, Fehlermeldungen und Bezeichner im Code sind deutsch. Zahl
 Regeln: Geld und Mengen als `Dez` (decimal.js), in SQLite als TEXT, nie `number`. Veröffentlichte Einträge in
 `migrationen.ts` nie ändern, nur anhängen. Meldungscodes landen im Diagnosebericht und dürfen keine Inhalte enthalten.
 
-## Noch nicht am offiziellen GAEB-Schema geprüft
+## GAEB-Schema
 
-Die Schemadateien fehlen noch (`*.xsd` bis zur Klärung der Nutzungsbedingungen nicht einchecken). Bis dahin sind
-Annahmen: `ALNGroupNo`/`ALNSerNo` (Grund-/Alternativposition), `HourIt`, `NotAppl`, `AddText`, `Remark`, `PerfDescr`.
-Die Elementreihenfolge der geschriebenen X83 folgt pyGAEB; Ort und Aufbau von `AddText` (Vorbemerkungen) sind ungeprüft.
+Die geschriebene X83 und die erfundenen Testdateien (83, 84, 86) sind am offiziellen Schema gültig: X83 in 3.3 (2021-05),
+Testdateien in 3.2, 3.3 und 3.4. Die Schemadateien (gaeb.de → Service → Downloads → GAEB-Datenaustausch, © DIN) nicht einchecken.
+Nach Änderungen an `x83.ts` oder am Generator beide Testläufe mit `GAEB_XSD=/pfad/mit/xsd` starten, sonst wird dieser Teil übersprungen.
+Annahmen beim Lesen: Bedeutung von `ALNGroupNo`/`ALNSerNo` (Grund-/Alternativposition), `HourIt`, `NotAppl`, `Remark`, `PerfDescr`.
 
 ## Etappen
 
 1. Grundgerüst und GAEB-Import (umgesetzt, Abnahme offen) · 2. Datenbank, Suche, Preise (umgesetzt, Abnahme offen) · 3. Dialog, Plan und LV offene Bauweise (umgesetzt mit Annahmen, Abnahme offen) ·
-4. Export (umgesetzt, Schemaprüfung und Abnahme offen) · 5. Sanierung · 6. PDF-Import (vorgezogen, umgesetzt, Abnahme offen) · 7. Copilot-Brücke, Prüfbericht, Anleitung.
+4. Export (umgesetzt, Abnahme offen) · 5. Sanierung · 6. PDF-Import (vorgezogen, umgesetzt, Abnahme offen) · 7. Copilot-Brücke, Prüfbericht, Anleitung.
 Nach jeder Etappe Tests zeigen und auf Freigabe warten.

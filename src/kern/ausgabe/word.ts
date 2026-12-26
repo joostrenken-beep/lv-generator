@@ -1,6 +1,6 @@
 import { AlignmentType, BorderStyle, Document, Footer, HeadingLevel, type IParagraphOptions, Packer, PageBreak, PageNumber, Paragraph, Table, TableCell, TableLayoutType, TableOfContents, TableRow, TextRun, WidthType } from 'docx';
 import { Dez, menge } from '../zahl.ts';
-import { type AusschreibungsLv, type AusschreibungsTitel, datumDeutsch, mitLeerfeld } from './modell.ts';
+import { type AusschreibungsLv, type AusschreibungsTitel, datumDeutsch, mitLeerfeld, auftraggeberZeile } from './modell.ts';
 
 const LEER = '................', BREITEN = [1190, 3950, 1080, 900, 1230, 1288];
 const linie = { style: BorderStyle.SINGLE, size: 4, color: 'A8B5B5' }, ohne = { style: BorderStyle.NONE, size: 0, color: 'auto' };
@@ -34,7 +34,7 @@ export async function schreibeWord(lv: AusschreibungsLv): Promise<Uint8Array<Arr
       children: [
         new Paragraph({ heading: HeadingLevel.TITLE, spacing: { before: 2600, after: 400 }, children: [new TextRun('Leistungsverzeichnis')] }),
         new Paragraph({ spacing: { after: 700 }, children: [new TextRun({ text: lv.bezeichnung, size: 32 })] }),
-        ...feld('Nummer', lv.nummer), ...feld('Ort', lv.ort), ...feld('Auftraggeber', lv.auftraggeber), ...feld('Stand', datumDeutsch(lv.datum)),
+        ...feld('Nummer', lv.nummer), ...feld('Ort', lv.ort), ...feld('Auftraggeber', auftraggeberZeile(lv)), ...feld('Stand', datumDeutsch(lv.datum)),
         p('Vom Bieter auszufüllen', { spacing: { before: 1800, after: 300 } }, true),
         ...['Bieter (Name, Anschrift)', 'Ort, Datum', 'Unterschrift'].map((x) => new Paragraph({ tabStops: [{ type: 'right', position: 9638, leader: 'underscore' }], spacing: { after: 420 }, children: [new TextRun(`${x}: \t`)] })),
         new Paragraph({ children: [new PageBreak()] }),

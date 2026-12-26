@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 
 const BILDER = process.env.BILDER;
@@ -25,7 +25,10 @@ test('Ausgabe: erst prüfen, dann X83, Word, PDF und Excel', async ({ page }) =>
   await expect(x83).toBeDisabled();
 
   await page.getByLabel('Vergabe- oder LV-Nummer').fill('V-2026-01');
-  await page.getByLabel('Auftraggeber').fill('Stadtwerke Musterstadt (erfunden)');
+  await page.getByLabel('Auftraggeber', { exact: true }).fill('Stadtwerke Musterstadt (erfunden)');
+  await page.getByLabel('Straße und Hausnummer').fill('Beispielweg 1');
+  await page.getByLabel('Postleitzahl').fill('00000');
+  await page.getByLabel('Ort des Auftraggebers').fill('Musterstadt');
   await page.getByRole('textbox', { name: 'Vorbemerkungen', exact: true }).fill('Wie Angebot der Erfundene Tiefbau GmbH');
   await page.getByRole('textbox', { name: 'Vorbemerkungen', exact: true }).blur();
   await expect(page.getByText('Der Bietername „Erfundene Tiefbau GmbH“ steht im Text: Vorbemerkungen')).toBeVisible();
@@ -61,6 +64,18 @@ test('Ausgabe: erst prüfen, dann X83, Word, PDF und Excel', async ({ page }) =>
   expect([p.name, p.inhalt.subarray(0, 5).toString()]).toEqual(['LV_Beispiel_Kanalbau_erfunden.pdf', '%PDF-']);
   const e = await speichere('Excel erstellen');
   expect([e.name, e.inhalt.subarray(0, 2).toString()]).toEqual(['INTERN_LV_Beispiel_Kanalbau_erfunden.xlsx', 'PK']);
+
+  // Mit den offiziellen Schemadateien (nicht im Repository, Ordner über GAEB_XSD) prüft die App die Datei selbst.
+  const xsd = process.env.GAEB_XSD;
+  if (xsd) {
+    const zurueck = page.url();
+    await page.goto('#/mehr');
+    await page.getByLabel('Schemadateien laden').setInputFiles(readdirSync(xsd).map((n) => `${xsd}/${n}`));
+    await expect(page.getByText('GAEB_DA_XML_83_3.3_2021-05.xsd')).toBeVisible();
+    await page.goto(zurueck);
+    await page.getByRole('button', { name: 'GAEB X83' }).click();
+    await expect(page.getByText('Die Datei entspricht dem GAEB-Schema.')).toBeVisible();
+  }
 
   // Die eigene Ausschreibung lässt sich wieder einlesen.
   await page.goto('#/import');

@@ -1,7 +1,7 @@
 import { importiereGaeb } from '../gaeb/importer.ts';
 import { flach } from '../typen.ts';
 import { Dez } from '../zahl.ts';
-import { allePositionen, type AusschreibungsLv, type AusschreibungsPosition, BIETERFELD } from './modell.ts';
+import { allePositionen, type AusschreibungsLv, type AusschreibungsPosition, BIETERFELD, namenszeilen } from './modell.ts';
 
 export const GAEB_VERSION = '3.3';
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -26,7 +26,7 @@ export function langtextXml(text: string): string {
   return aus;
 }
 
-/** Schreibt eine Angebotsaufforderung (X83). Reihenfolge der Elemente nach der freien Bibliothek pyGAEB, noch nicht am offiziellen Schema geprüft. */
+/** Schreibt eine Angebotsaufforderung (X83). Geprüft am offiziellen Schema GAEB DA XML 3.3, Ausgabe 2021-05. */
 export function schreibeX83(lv: AusschreibungsLv): Uint8Array<ArrayBuffer> {
   let id = 0;
   const nid = (b: string) => `${b}${++id}`, mitLos = lv.lose.some((l) => l.nr), name = lv.nummer || 'LV';
@@ -41,16 +41,16 @@ export function schreibeX83(lv: AusschreibungsLv): Uint8Array<ArrayBuffer> {
   }).join('\n');
   const breite = (n: string[]) => Math.max(...n.map((x) => x.length), 1);
   const ebene = (art: string, n: string[]) => `<BoQBkdn><Type>${art}</Type><Length>${breite(n)}</Length><Num>Yes</Num></BoQBkdn>`;
-  const titel = lv.lose.flatMap((l) => l.titel);
+  const titel = lv.lose.flatMap((l) => l.titel), ag = namenszeilen(lv), kurz = (t: string, n: number) => esc(t.slice(0, n).trim());
   return new TextEncoder().encode(`<?xml version="1.0" encoding="UTF-8"?>
 <GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA83/${GAEB_VERSION}">
 <GAEBInfo><Version>${GAEB_VERSION}</Version><VersDate>2021-05</VersDate><Date>${lv.datum}</Date><ProgSystem>LV-Generator</ProgSystem></GAEBInfo>
-<PrjInfo><NamePrj>${esc(name)}</NamePrj><LblPrj>${esc(lv.bezeichnung)}</LblPrj></PrjInfo>
+<PrjInfo><NamePrj>${esc(name)}</NamePrj><LblPrj>${kurz(lv.bezeichnung, 100)}</LblPrj></PrjInfo>
 <Award><DP>83</DP><AwardInfo><Cur>EUR</Cur><CurLbl>Euro</CurLbl></AwardInfo>
-${lv.auftraggeber && `<OWN><Address><Name1>${esc(lv.auftraggeber)}</Name1></Address></OWN>`}
-${lv.ort && `<CnstSite><CnstSiteName>${esc(lv.ort)}</CnstSiteName></CnstSite>`}
+${ag.length ? `<OWN><Address>${ag.map((z, i) => `<Name${i + 1}>${esc(z)}</Name${i + 1}>`).join('')}<Street>${esc(lv.strasse)}</Street><PCode>${esc(lv.plz)}</PCode><City>${esc(lv.sitz)}</City></Address></OWN>` : ''}
+${lv.ort && `<CnstSite><CnstSiteName>${kurz(lv.ort, 60)}</CnstSiteName></CnstSite>`}
 ${lv.vorbemerkungen && `<AddText><DetailAddText>${lv.vorbemerkungen.split('\n').map(absatz).join('')}</DetailAddText></AddText>`}
-<BoQ ID="${nid('B')}"><BoQInfo><Name>${esc(name)}</Name><LblBoQ>${esc(lv.bezeichnung)}</LblBoQ><Date>${lv.datum}</Date><OutlCompl>AllTxt</OutlCompl>${mitLos ? ebene('Lot', lv.lose.map((l) => l.nr)) : ''}${ebene('BoQLevel', titel.map((t) => t.nr))}${ebene('Item', titel.flatMap((t) => t.positionen.map((p) => p.nr)))}</BoQInfo>
+<BoQ ID="${nid('B')}"><BoQInfo><Name>${esc(name)}</Name><LblBoQ>${kurz(lv.bezeichnung, 60)}</LblBoQ><Date>${lv.datum}</Date><OutlCompl>AllTxt</OutlCompl>${mitLos ? ebene('Lot', lv.lose.map((l) => l.nr)) : ''}${ebene('BoQLevel', titel.map((t) => t.nr))}${ebene('Item', titel.flatMap((t) => t.positionen.map((p) => p.nr)))}</BoQInfo>
 <BoQBody>
 ${lose}
 </BoQBody></BoQ></Award></GAEB>`.replace(/\n{2,}/g, '\n'));

@@ -1,6 +1,6 @@
 import type { Stand } from '../lv/stand.ts';
 import { Dez } from '../zahl.ts';
-import { allePositionen, alleTitel, type AusschreibungsLv, mitOz } from './modell.ts';
+import { allePositionen, alleTitel, type AusschreibungsLv, mitOz, namenszeilen } from './modell.ts';
 
 /** sperre: verhindert X83, Word und PDF · warnung: bitte prüfen */
 export interface Befund { art: 'sperre' | 'warnung'; text: string; oz: string[] }
@@ -29,10 +29,15 @@ export function pruefeAusgabe(s: Stand, lv: AusschreibungsLv, fremd: Fremdnamen,
   wenn('sperre', 'Menge hat mehr als drei Nachkommastellen', nr((p) => p.menge !== null && new Dez(p.menge).decimalPlaces() > 3));
   wenn('sperre', 'Kurztext fehlt', pos.filter((p) => !p.kurztext).map((p) => p.oz));
   wenn('sperre', 'Einheit fehlt', pos.filter((p) => !p.einheit).map((p) => p.oz));
+  // Feldgrenzen des GAEB-Schemas
+  wenn('sperre', 'Einheit hat mehr als vier Zeichen, das lässt GAEB nicht zu', pos.filter((p) => p.einheit.length > 4).map((p) => p.oz));
+  wenn('sperre', 'Menge ist zu groß für GAEB (höchstens acht Stellen vor dem Komma)', nr((p) => p.menge !== null && new Dez(p.menge).gte(1e8)));
+  if (lv.bezeichnung.length > 100) melde('sperre', 'Der Name der Maßnahme hat mehr als 100 Zeichen, das lässt GAEB nicht zu.');
+  if (lv.ort.length > 60) melde('warnung', 'Der Ort hat mehr als 60 Zeichen und wird in der X83 gekürzt.');
   wenn('sperre', 'Neuer Text ist noch nicht geprüft', nr((p) => p.neu && !p.textGeprueft));
 
   // Reste aus den Quell-LVs
-  const kopf = [lv.bezeichnung, lv.nummer, lv.ort, lv.auftraggeber].join('\n');
+  const kopf = [lv.bezeichnung, lv.nummer, lv.ort, lv.auftraggeber, lv.strasse, lv.sitz].join('\n');
   const stellen = [...pos.map((p) => ({ wo: p.oz, t: `${p.kurztext}\n${p.langtext}` })), ...alleTitel(lv).map((t) => ({ wo: `Titel ${t.oz}`, t: t.name })), ...lv.lose.map((l) => ({ wo: `Los ${l.oz}`, t: l.name })), { wo: 'Vorbemerkungen', t: lv.vorbemerkungen }];
   const suche = (name: string, wo = stellen) => wo.filter((x) => enthaelt(x.t, name)).map((x) => x.wo);
   for (const b of new Set(fremd.bieter)) {
@@ -55,6 +60,7 @@ export function pruefeAusgabe(s: Stand, lv: AusschreibungsLv, fremd: Fremdnamen,
   wenn('warnung', 'Der Titel enthält keine Positionen', alleTitel(lv).filter((t) => !t.positionen.length).map((t) => t.oz));
   if (!lv.vorbemerkungen) melde('warnung', 'Es gibt noch keine Vorbemerkungen.');
   if (!lv.auftraggeber) melde('warnung', 'Der Auftraggeber fehlt auf dem Deckblatt.');
+  else if (!namenszeilen(lv).length) melde('warnung', 'Die Anschrift des Auftraggebers ist unvollständig oder zu lang. In der X83 fehlt der Auftraggeber deshalb.');
   if (veraltet) melde('warnung', 'Angaben oder Regelwerte haben sich seit der Berechnung geändert. Das LV ist nicht auf dem neuesten Stand.');
   const offen = s.lv?.offen.filter((o) => o.art === 'unbekannt').length ?? 0;
   if (offen) melde('warnung', `Im LV ${offen === 1 ? 'ist 1 Angabe' : `sind ${offen} Angaben`} noch unbekannt.`);
