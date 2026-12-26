@@ -1,0 +1,46 @@
+# Angenommene Einheitspreise in Euro netto. Sie gelten nur, wenn die Quell-LVs keinen Preis hergeben.
+# ACHTUNG: Grobe Schätzungen des Programmierers, nicht aus Marktdaten oder Ausschreibungen abgeleitet.
+# Bitte fachlich prüfen und in der App unter "Mehr" anpassen.
+# Schlüssel = id aus leistungen.yaml, Einheit wie dort. Staffeln: [Obergrenze, Preis], letzte Stufe "mehr"
+#   dn: nach Nennweite in mm   tiefe: nach Tiefe in m
+status: Annahme, fachlich zu prüfen
+preise:
+  be: 15000
+  beweis: 3500
+  baum: 250
+  kampf: 3500
+  verkehr: 450
+  umleitung: 300
+  zufahrt: 200
+  asphalt_auf: 18
+  asphalt_auf_voll: 14
+  pflaster_auf: 12
+  pflaster_auf_voll: 10
+  suchgraben: 95
+  aushub: {tiefe: [[1.75, 22], [3.50, 30], [5.00, 42], [mehr, 60]]}
+  leitungszone: 55
+  verfuellen: 20
+  austausch: 45
+  verbau: 18
+  wasser_ein: 4000
+  wasser_vor: 250
+  altrohr: 35
+  verdaemmen: 220
+  abfluss: 900
+  rohr: {dn: [[200, 85], [300, 125], [400, 180], [600, 320], [800, 520], [mehr, 900]]}
+  schacht: {tiefe: [[1.75, 2200], [3.50, 3200], [5.00, 4600], [mehr, 6500]]}
+  abdeckung: 450
+  an_aushub: 38
+  an_verbau: 20
+  an_rohr: {dn: [[150, 75], [200, 90], [mehr, 120]]}
+  an_kanal: 350
+  asphalt_neu: 75
+  asphalt_voll: 60
+  pflaster_neu: 65
+  pflaster_voll: 55
+  dicht: 6
+  tv: 5
+  verdichtung: 120
+  bestand: 2500
+  abfuhr: 32
+  schadstoff: 60

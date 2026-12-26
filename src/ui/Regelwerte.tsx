@@ -4,14 +4,17 @@ import type { Regelwert } from '../speicher/projekt.ts';
 import { fehlertext, useDaten } from './hilfen.ts';
 import { Hinweis } from './teile.tsx';
 
-export function Regelwerte() {
-  const { wert: w, neu } = useDaten(() => dienst.regelwerte(), []);
+export const Regelwerte = () => <Werteliste titel="Werte für die Mengenermittlung" lade={() => dienst.regelwerte()} text="Die Vorgaben sind Annahmen und keiner Norm entnommen. Bitte prüfen Sie jeden Wert und geben Sie ihn frei." />;
+export const Preisannahmen = () => <Werteliste titel="Preisannahmen" lade={() => dienst.preisannahmen()} text="Diese Preise gelten nur, wenn Ihre Quell-LVs keinen passenden Preis enthalten. Es sind grobe Schätzungen, keine Marktpreise. Änderungen wirken nach „Neu berechnen“ im LV." />;
+
+function Werteliste({ titel, text, lade }: { titel: string; text: string; lade: () => Promise<Regelwert[]> }) {
+  const { wert: w, neu } = useDaten(lade, []);
   if (!w) return null;
   const offen = w.filter((x) => !x.geprueft).length;
   return (
     <section className="karte">
-      <h3>Werte für die Mengenermittlung</h3>
-      <p>Die Vorgaben sind Annahmen und keiner Norm entnommen. Bitte prüfen Sie jeden Wert und geben Sie ihn frei.</p>
+      <h3>{titel}</h3>
+      <p>{text}</p>
       <p className="neben">{offen ? `${offen} von ${w.length} Werten fachlich zu prüfen` : 'Alle Werte sind freigegeben.'}</p>
       <details><summary className="auf">Werte ansehen und ändern</summary>{w.map((x) => <Zeile key={x.name} w={x} neu={neu} />)}</details>
     </section>

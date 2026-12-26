@@ -95,7 +95,7 @@ function Uebersicht({ d, fragen, setze }: { d: ProjektDetail; fragen: Frage[]; s
         })}</ul>
       </section>
       <section className="karte"><h3>3. Leistungsverzeichnis</h3>
-        {k ? <><p className="grosspreis">{geld(k.summe)} <span className="neben">netto, geschätzt</span></p>{(k.ohnePreis > 0 || k.ohneMenge > 0) && <p className="neben">Unvollständig: {anzahl(k.ohnePreis, 'Position', 'Positionen')} ohne Preis, {k.ohneMenge} ohne Menge.</p>}<a className="knopf haupt" href={`#/projekt/${d.id}/lv`}>LV öffnen</a></>
+        {k ? <><p className="grosspreis">{geld(k.summe)} <span className="neben">netto, geschätzt</span></p>{k.angenommen > 0 && <p className="neben">Davon angenommen: {geld(k.summeAngenommen)} in {anzahl(k.angenommen, 'Position', 'Positionen')}.</p>}{(k.ohnePreis > 0 || k.ohneMenge > 0) && <p className="neben">Unvollständig: {anzahl(k.ohnePreis, 'Position', 'Positionen')} ohne Preis, {k.ohneMenge} ohne Menge.</p>}<a className="knopf haupt" href={`#/projekt/${d.id}/lv`}>LV öffnen</a></>
           : <><p>Fragen dürfen offen bleiben. Fehlendes erscheint im LV als offener Punkt.</p>
             <Knopf art="haupt" disabled={!s.haltungen.length} aktion={async () => { const f = await setze(() => dienst.erzeugeLv(d.id)); if (f) setMeldung({ art: 'fehler', t: f }); else gehe(`/projekt/${d.id}/lv`); }}>LV erstellen</Knopf></>}
       </section>

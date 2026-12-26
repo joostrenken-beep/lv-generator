@@ -1,12 +1,14 @@
 import fragenText from '../../regeln/fragen.yaml?raw';
 import leistungenText from '../../regeln/leistungen.yaml?raw';
 import mengenText from '../../regeln/mengen.yaml?raw';
+import preisText from '../../regeln/preisannahmen.yaml?raw';
 import { BEISPIEL_STAND } from '../beispiel/projekt.ts';
 import type { Merkmale } from '../kern/katalog/einordnung.ts';
 import { type Auswahl, begruende, type Quelle, waehle } from '../kern/lv/auswahl.ts';
 import { type Bedarf, berechne, type Nachweis } from '../kern/lv/berechnung.ts';
 import type { Antworten, Frage } from '../kern/lv/fragen.ts';
 import { leseHaltungsliste } from '../kern/lv/haltungsliste.ts';
+import { lesePreisannahmen, nimmPreisAn, type Preisstufe } from '../kern/lv/preisannahme.ts';
 import { leseRegelwerk, type Regelwerk } from '../kern/lv/regelwerk.ts';
 import { type Alternative, type Haltung, type Herkunft, type LvEntwurf, type LvPosition, type LvTitel, PLAN_LEER, type Stand, STAND_LEER } from '../kern/lv/stand.ts';
 import { alsText, Dez, leseDeutscheZahl, menge as zeige } from '../kern/zahl.ts';
@@ -15,6 +17,7 @@ import { KatalogDienst } from './katalog.ts';
 
 type Bytes = Uint8Array<ArrayBuffer>;
 const vorgabe = leseRegelwerk(fragenText, mengenText, leistungenText);
+const preisvorgabe = lesePreisannahmen(preisText, vorgabe.leistungen);
 const MAX_VERLAUF = 30;
 const STUFEN = 'tiefenstufen';
 
@@ -29,14 +32,25 @@ export class ProjektDienst extends KatalogDienst {
   fragen(): Frage[] { return vorgabe.fragen; }
 
   regelwerte(): Regelwert[] {
-    const hand = new Map(this.alle<{ name: string; wert: string | null; geprueft: number }>('SELECT * FROM regelwert').map((z) => [z.name, z]));
     const stufen = vorgabe.tiefenstufen.map((t) => zeige(t)).join('; ');
     return [...vorgabe.werte.map((w) => ({ name: w.name, text: w.text, einheit: w.einheit, vorgabe: alsText(w.wert)!.replace('.', ',') })), { name: STUFEN, text: 'Grenzen der Tiefenstufen, getrennt durch Semikolon', einheit: 'm', vorgabe: stufen }]
-      .map((w) => { const h = hand.get(w.name); return { ...w, wert: h?.wert ?? w.vorgabe, geprueft: h?.geprueft === 1 }; });
+      .map(this.mitHand());
+  }
+  /** Preise für Leistungen, zu denen die Quell-LVs nichts hergeben. */
+  preisannahmen(): Regelwert[] {
+    return preisvorgabe.map((p) => ({ name: p.schluessel, text: p.text, einheit: `€ je ${p.einheit}`, vorgabe: zeige(p.preis) })).map(this.mitHand());
+  }
+  private mitHand(): (w: Omit<Regelwert, 'wert' | 'geprueft'>) => Regelwert {
+    const hand = new Map(this.alle<{ name: string; wert: string | null; geprueft: number }>('SELECT * FROM regelwert').map((z) => [z.name, z]));
+    return (w) => { const h = hand.get(w.name); return { ...w, wert: h?.wert ?? w.vorgabe, geprueft: h?.geprueft === 1 }; };
+  }
+  private preisstufen(): Preisstufe[] {
+    const w = new Map(this.preisannahmen().map((x) => [x.name, x.wert]));
+    return preisvorgabe.map((p) => ({ ...p, preis: leseDeutscheZahl(w.get(p.schluessel)) ?? p.preis }));
   }
   /** Leerer Text stellt die Vorgabe wieder her. */
   aendereRegelwert(name: string, wert: string, geprueft: boolean): void {
-    const w = this.regelwerte().find((x) => x.name === name);
+    const w = [...this.regelwerte(), ...this.preisannahmen()].find((x) => x.name === name);
     if (!w) throw new Datenfehler('Diesen Regelwert gibt es nicht.');
     const t = wert.trim();
     if (t && name === STUFEN) {
@@ -45,6 +59,7 @@ export class ProjektDienst extends KatalogDienst {
     } else if (t) {
       const z = leseDeutscheZahl(t);
       if (!z || z.lt(0)) throw new Datenfehler(`„${t}“ ist keine gültige Zahl (Schreibweise 0,35).`);
+      if (z.isZero() && name.startsWith('preis:')) throw new Datenfehler('Der Preis muss größer als 0 sein.');
     }
     this.db.exec({ sql: 'INSERT INTO regelwert VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET wert = excluded.wert, geprueft = excluded.geprueft', bind: [name, t && t !== w.vorgabe ? t : null, geprueft ? 1 : 0] });
     this.geaendert();
@@ -57,7 +72,7 @@ export class ProjektDienst extends KatalogDienst {
     return { ...vorgabe, werte: vorgabe.werte.map((x) => ({ ...x, wert: werte[x.name] ? new Dez(werte[x.name]!) : x.wert })), tiefenstufen: stufen.map((x) => new Dez(x)) };
   }
   private grundlage(r: Regelwerk, s: Stand): LvEntwurf['grundlage'] {
-    return { antworten: s.antworten, haltungen: s.haltungen, werte: Object.fromEntries(r.werte.map((w) => [w.name, alsText(w.wert)!])), tiefenstufen: r.tiefenstufen.map((t) => alsText(t)!) };
+    return { antworten: s.antworten, haltungen: s.haltungen, werte: Object.fromEntries(r.werte.map((w) => [w.name, alsText(w.wert)!])), tiefenstufen: r.tiefenstufen.map((t) => alsText(t)!), preisannahmen: Object.fromEntries(this.preisstufen().map((p) => [p.schluessel, alsText(p.preis)!])) };
   }
 
   // ---- Projekte ----
@@ -202,12 +217,21 @@ export class ProjektDienst extends KatalogDienst {
     };
   }
 
+  /** Schließt eine Preislücke sichtbar: erst eine eigene Schätzung aus dem Quell-LV, sonst die hinterlegte Annahme. */
+  private schliessePreisluecke(p: LvPosition, b: Bedarf | undefined, stufen: Preisstufe[]): LvPosition {
+    if (p.ep !== null || p.hand.includes('ep')) return p;
+    if (p.herkunft?.ep) return { ...p, ep: p.herkunft.ep, preisAnnahme: true, preisgrund: 'Angenommen: eigene Schätzung aus dem Quell-LV, kein Marktpreis. Bitte prüfen.' };
+    // Eine andere Einheit macht den hinterlegten Preis unbrauchbar.
+    const a = b && b.leistung.einheit === p.einheit ? nimmPreisAn(b, stufen) : null;
+    return a ? { ...p, ep: alsText(a.preis), preisAnnahme: true, preisgrund: `Angenommen, weil die Quell-LVs keinen passenden Preis enthalten. Bitte prüfen.${a.stufe && ` ${a.stufe}`}` } : p;
+  }
+
   /** Bildet das LV aus Antworten und Haltungen. Von Hand geänderte, ergänzte und gelöschte Positionen bleiben so. */
   erzeugeLv(id: number): ProjektDetail {
     const s = this.stand(id), r = this.regelwerk();
     if (!s.haltungen.length) throw new Datenfehler('Bitte tragen Sie zuerst mindestens eine Haltung ein.');
     const { bedarf, offen } = berechne(r, s.antworten, s.haltungen);
-    const quellen = this.quellen(), alt = new Map(s.lv?.titel.flatMap((t) => t.positionen.map((p) => [p.id, p] as const)) ?? []);
+    const stufen = this.preisstufen(), quellen = this.quellen(), alt = new Map(s.lv?.titel.flatMap((t) => t.positionen.map((p) => [p.id, p] as const)) ?? []);
     const geloescht = s.lv?.geloescht ?? [], titel: LvTitel[] = [];
     const finde = (los: string, name: string): LvTitel => {
       let t = titel.find((x) => x.los === los && x.name === name);
@@ -225,6 +249,7 @@ export class ProjektDienst extends KatalogDienst {
         if (v.hand.includes('ep')) Object.assign(p, { ep: v.ep, preisgrund: v.preisgrund });
         p.hand = v.hand;
       }
+      p = this.schliessePreisluecke(p, b, stufen);
       if (v?.textGeprueft && v.kurztext === p.kurztext && v.langtext === p.langtext) p.textGeprueft = true;
       finde(b.los, b.leistung.titel).positionen.push(p);
     }
@@ -251,15 +276,17 @@ export class ProjektDienst extends KatalogDienst {
   }
   /** Wählt eine andere Quellposition. Die bisherige wird zur Alternative. */
   waehleQuelle(id: number, position: string, quelle: number): ProjektDetail {
+    const g = this.stand(id).lv?.grundlage;
+    const b = g && berechne(this.mitWerten(g.werte, g.tiefenstufen), g.antworten, g.haltungen).bedarf.find((x) => x.id === position);
     return this.aenderePosition(id, position, (p) => {
       const q = this.ausQuelle(quelle, p.menge), w = p.alternativen.find((a) => a.id === quelle);
       if (!q) throw new Datenfehler('Die Quellposition ist nicht mehr vorhanden.');
       const h = p.herkunft, zurueck: Alternative[] = h ? [{ id: h.id, name: p.kurztext, lv: h.lv, oz: h.oz, preisstand: h.preisstand, ep: h.ep, hinweis: 'zuvor gewählt' }] : [];
       const mengenhinweise = p.hinweise.filter((x) => x.startsWith('Menge fehlt'));
-      return {
-        ...p, ...q, textGeprueft: false, hinweise: [...mengenhinweise, ...(w?.hinweis && w.hinweis !== 'zuvor gewählt' ? [`Abweichung: ${w.hinweis}.`] : []), ...q.hinweise], grund: `${p.grund.split('. ')[0]!.replace(/\.$/, '')}. Quellposition von Hand gewählt.`,
+      return this.schliessePreisluecke({
+        ...p, ...q, preisAnnahme: false, textGeprueft: false, hinweise: [...mengenhinweise, ...(w?.hinweis && w.hinweis !== 'zuvor gewählt' ? [`Abweichung: ${w.hinweis}.`] : []), ...q.hinweise], grund: `${p.grund.split('. ')[0]!.replace(/\.$/, '')}. Quellposition von Hand gewählt.`,
         hand: [...new Set([...p.hand.filter((x) => x !== 'text' && x !== 'ep'), 'quelle' as const])], alternativen: [...p.alternativen.filter((a) => a.id !== quelle), ...zurueck].slice(-3),
-      };
+      }, b, this.preisstufen());
     });
   }
   /** Fügt eine Quellposition oder (quelle = null) eine leere eigene Position an das Ende eines Titels an. */
@@ -272,6 +299,7 @@ export class ProjektDienst extends KatalogDienst {
       id: `hand-${crypto.randomUUID()}`, leistung: null, kurztext: '', langtext: '', menge: null, einheit: 'St', ep: null, neu: true, textGeprueft: false,
       hand: [], herkunft: null, alternativen: [], grund: 'Von Hand ergänzt.', preisgrund: 'Kein Preis vorhanden.', hinweise: [], ...(q ?? {}),
     };
-    return this.speichereStand(id, { lv: { ...lv, titel: lv.titel.map((t) => (t.id === titel ? { ...t, positionen: [...t.positionen, p] } : t)) } });
+    const neu = this.schliessePreisluecke(p, undefined, []);
+    return this.speichereStand(id, { lv: { ...lv, titel: lv.titel.map((t) => (t.id === titel ? { ...t, positionen: [...t.positionen, neu] } : t)) } });
   }
 }

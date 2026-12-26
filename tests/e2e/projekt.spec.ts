@@ -14,8 +14,17 @@ test('Beispielmaßnahme: LV erstellen, prüfen, ändern, rückgängig', async ({
   await expect(page.getByText('5 Haltungen, alle Maße vorhanden')).toBeVisible();
   if (BILDER) await page.screenshot({ path: `${BILDER}/e3-uebersicht.png`, fullPage: true });
   await page.getByRole('button', { name: 'LV erstellen' }).click();
-  await expect(page.getByText('Die Summe ist unvollständig')).toBeVisible();
+  await expect(page.getByText('22 Preise sind angenommen')).toBeVisible();
   await page.locator('.gliederung > summary', { hasText: 'Erdarbeiten' }).click();
+  await page.getByText('22 Preislücken prüfen').click();
+  if (BILDER) await page.screenshot({ path: `${BILDER}/e3-luecken.png` });
+  const l = page.locator('.luecke', { hasText: 'Dichtheitsprüfung' });
+  await l.getByLabel('Angenommener Preis').fill('7,25');
+  await l.getByLabel('Angenommener Preis').blur();
+  await expect(l).toHaveCount(0);
+  await page.locator('.luecke', { hasText: 'Optische Inspektion' }).getByRole('button', { name: 'Preis bestätigen' }).click();
+  await expect(page.getByText('20 Preise sind angenommen')).toBeVisible();
+  await page.getByText('20 Preislücken prüfen').click();
   if (BILDER) await page.screenshot({ path: `${BILDER}/e3-lv.png`, fullPage: true });
   await page.locator('.position > summary', { hasText: 'Boden Graben lösen' }).click();
   await page.getByText('Rechenweg der Menge').click();
@@ -32,7 +41,7 @@ test('Beispielmaßnahme: LV erstellen, prüfen, ändern, rückgängig', async ({
   await p.getByLabel('Einheitspreis (€)').blur();
   await expect(page.getByText('keine gültige Zahl')).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Die Summe ist unvollständig')).toBeVisible();
+  await expect(page.getByText('20 Preise sind angenommen')).toBeVisible();
   expect(fehler).toEqual([]);
 });
 

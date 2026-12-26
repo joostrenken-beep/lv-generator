@@ -3,11 +3,11 @@ import { dienst } from '../speicher/client.ts';
 import { MIN_PASSWORT } from '../speicher/sicherung.ts';
 import { datum, fehlertext, gibAus, leseDatei, useDaten } from './hilfen.ts';
 import { Preisindex } from './Preisindex.tsx';
-import { Regelwerte } from './Regelwerte.tsx';
+import { Preisannahmen, Regelwerte } from './Regelwerte.tsx';
 import { Hinweis, Knopf } from './teile.tsx';
 
 export function Mehr({ geaendert }: { geaendert: () => void }) {
-  return <><h2>Sicherung und Einstellungen</h2><Sichern geaendert={geaendert} /><Wiederherstellen geaendert={geaendert} /><Regelwerte /><Preisindex /><Schemata /><Info /></>;
+  return <><h2>Sicherung und Einstellungen</h2><Sichern geaendert={geaendert} /><Wiederherstellen geaendert={geaendert} /><Regelwerte /><Preisannahmen /><Preisindex /><Schemata /><Info /></>;
 }
 
 function Sichern({ geaendert }: { geaendert: () => void }) {

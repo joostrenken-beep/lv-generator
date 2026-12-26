@@ -29,6 +29,8 @@ export interface LvPosition {
   /** neu = Text stammt nicht aus einem Quell-LV und muss geprüft werden */
   neu: boolean; textGeprueft: boolean;
   hand: HandFeld[]; herkunft: Herkunft | null; alternativen: Alternative[]; grund: string; preisgrund: string; hinweise: string[];
+  /** Preis stammt nicht aus Marktpreisen der Quell-LVs, sondern ist angenommen und zu prüfen */
+  preisAnnahme?: boolean;
 }
 export interface LvTitel { id: string; los: string; name: string; positionen: LvPosition[] }
 export interface OffenerPunkt { art: 'unbekannt' | 'annahme' | 'hinweis'; text: string }
@@ -37,7 +39,7 @@ export interface LvEntwurf {
   /** Vom Nutzer gelöschte Positionen, damit eine Neuberechnung sie nicht zurückbringt */
   geloescht: string[];
   /** Eingangswerte dieser Berechnung, damit der Rechenweg zum Ergebnis passt */
-  grundlage: { antworten: Antworten; haltungen: Haltung[]; werte: Record<string, string>; tiefenstufen: string[] };
+  grundlage: { antworten: Antworten; haltungen: Haltung[]; werte: Record<string, string>; tiefenstufen: string[]; preisannahmen?: Record<string, string> };
 }
 export interface Stand { antworten: Antworten; haltungen: Haltung[]; plan: Plan; lv: LvEntwurf | null }
 export const STAND_LEER: Stand = { antworten: {}, haltungen: [], plan: PLAN_LEER, lv: null };
@@ -52,15 +54,19 @@ export function nummeriere(titel: LvTitel[]): { los: string; oz: string; titel: 
   }));
 }
 
-export interface Summe { summe: string; ohnePreis: number; ohneMenge: number; neueTexte: number }
+export interface Summe { summe: string; ohnePreis: number; ohneMenge: number; neueTexte: number; /** Positionen mit angenommenem Preis und ihr Anteil an der Summe */ angenommen: number; summeAngenommen: string }
 /** Kostenschätzung netto. Positionen ohne Menge oder Preis zählen nicht mit und werden gezählt gemeldet. */
 export function schaetze(titel: LvTitel[]): Summe {
-  let summe = new Dez(0), ohnePreis = 0, ohneMenge = 0, neueTexte = 0;
+  let summe = new Dez(0), summeAngenommen = new Dez(0), angenommen = 0, ohnePreis = 0, ohneMenge = 0, neueTexte = 0;
   for (const p of titel.flatMap((t) => t.positionen)) {
     if (p.menge === null) ohneMenge++;
     if (p.ep === null) ohnePreis++;
     if (p.neu && !p.textGeprueft) neueTexte++;
-    if (p.menge !== null && p.ep !== null) summe = summe.plus(rundeGeld(new Dez(p.menge).times(p.ep)));
+    if (p.ep !== null && p.preisAnnahme) angenommen++;
+    if (p.menge === null || p.ep === null) continue;
+    const gp = rundeGeld(new Dez(p.menge).times(p.ep));
+    summe = summe.plus(gp);
+    if (p.preisAnnahme) summeAngenommen = summeAngenommen.plus(gp);
   }
-  return { summe: summe.toFixed(2), ohnePreis, ohneMenge, neueTexte };
+  return { summe: summe.toFixed(2), ohnePreis, ohneMenge, neueTexte, angenommen, summeAngenommen: summeAngenommen.toFixed(2) };
 }

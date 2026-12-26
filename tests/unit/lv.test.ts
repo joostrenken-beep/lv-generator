@@ -183,8 +183,42 @@ describe('LV-Entwurf', () => {
     expect([p.ep, p.preisgrund]).toEqual(['118.35', 'Median aus 3 Projekten, nicht hochgerechnet.']);
     expect(p.hinweise.join()).not.toContain('gleich lautende');
   });
-  it('erfindet nichts: ohne Quelle kein Preis und Markierung „neu“', () => {
-    for (const p of d.erzeugeLv(id).stand.lv!.titel.flatMap((t) => t.positionen)) if (!p.herkunft) expect(p, p.id).toMatchObject({ neu: true, ep: null, textGeprueft: false });
+  it('ohne Quelle: neuer Text und angenommener Preis, beides markiert; mit Marktpreis keine Annahme', () => {
+    const p = d.erzeugeLv(id), alle = p.stand.lv!.titel.flatMap((t) => t.positionen);
+    for (const x of alle) expect(x, x.id).toMatchObject(x.herkunft ? { neu: false, preisgrund: expect.stringContaining('Median') } : { neu: true, textGeprueft: false, preisAnnahme: true, preisgrund: expect.stringContaining('Angenommen') });
+    expect(alle.filter((x) => x.herkunft && x.preisAnnahme)).toEqual([]);
+    expect(schaetze(p.stand.lv!.titel)).toMatchObject({ angenommen: 22, ohnePreis: 0 });
+    // Staffeln: DN 300 → bis DN 300; Tiefe 3,75 m → bis 5,00 m
+    expect([pos(p, 'rohr|DN 300|Steinzeug').ep, pos(p, 'aushub|über 3,50 bis 5,00 m').ep]).toEqual(['125', '42']);
+  });
+  it('geänderte Preisannahme wirkt nach Neuberechnung, eigene Preise bleiben', () => {
+    let p = d.erzeugeLv(id);
+    p = setze(p, 'dicht', { ep: '7', hand: ['ep'], preisAnnahme: false });
+    d.aendereRegelwert('preis:tv', '8,50', true); d.aendereRegelwert('preis:dicht', '9', true);
+    expect(d.projekt(id).veraltet).toBe(true);
+    p = d.erzeugeLv(id);
+    expect([pos(p, 'tv').ep, pos(p, 'tv').preisAnnahme, pos(p, 'dicht').ep, pos(p, 'dicht').preisAnnahme]).toEqual(['8.5', true, '7', undefined]);
+    expect(() => d.aendereRegelwert('preis:tv', '0', false)).toThrow('größer als 0');
+  });
+  it('bewusst geleerter Preis bleibt eine Lücke', () => {
+    setze(d.erzeugeLv(id), 'tv', { ep: null, hand: ['ep'], preisAnnahme: false });
+    expect(pos(d.erzeugeLv(id), 'tv').ep).toBeNull();
+  });
+  it('eigene Schätzung im Quell-LV geht der hinterlegten Annahme vor, bleibt aber Annahme', async () => {
+    const x = b(gaebXml({ ...BEISPIEL_PROJEKTE[0]!, titel: [{ nr: '01', name: 'Prüfungen', pos: [{ nr: '0010', kurz: 'Dichtheitsprüfung', einheit: 'm', menge: 1000, ep: 333 }] }] }, '86'));
+    const v = await d.pruefeImport('y', x, null);
+    await d.speichere('y', x, { ...v.vorschlag, projekt: 'Schätzung', preisart: 'schaetzung' }, null);
+    expect(pos(d.erzeugeLv(id), 'dicht')).toMatchObject({ ep: '3.33', preisAnnahme: true, preisgrund: expect.stringContaining('eigene Schätzung') });
+  });
+  it('unbekannte Nennweite: mittlere Stufe mit Hinweis', () => {
+    d.speichereStand(id, { haltungen: [h({ dn: '' })] });
+    const p = d.erzeugeLv(id).stand.lv!.titel.flatMap((t) => t.positionen).find((x) => x.leistung === 'rohr')!;
+    if (!p.herkunft) expect(p.preisgrund).toContain('Nennweite unbekannt');
+    expect(p.ep).not.toBeNull();
+  });
+  it('jede Leistung hat eine Preisannahme', () => {
+    const da = new Set(d.preisannahmen().map((x) => x.name.split(':')[1]));
+    expect(r.leistungen.filter((l) => !da.has(l.id)).map((l) => l.id)).toEqual([]);
   });
   it('widersprechende Nennweite, Tiefe oder Verbauart nur als Alternative', () => {
     const p = d.erzeugeLv(id);
@@ -234,7 +268,7 @@ describe('LV-Entwurf', () => {
   it('Summe zählt nur Positionen mit Menge und Preis', () => {
     const p = (n: Partial<LvPosition>) => ({ ...pos(d.projekt(id), 'be'), ...n });
     d.erzeugeLv(id);
-    expect(schaetze([{ id: '', los: '', name: '', positionen: [p({ menge: '3', ep: '1.115' }), p({ menge: null }), p({ ep: null, neu: true })] }])).toEqual({ summe: '3.35', ohnePreis: 1, ohneMenge: 1, neueTexte: 1 });
+    expect(schaetze([{ id: '', los: '', name: '', positionen: [p({ menge: '3', ep: '1.115' }), p({ menge: null }), p({ ep: null, neu: true })] }])).toEqual({ summe: '3.35', ohnePreis: 1, ohneMenge: 1, neueTexte: 1, angenommen: 0, summeAngenommen: '0.00' });
   });
   it('nummeriert mit und ohne Lose', () => {
     const t = (los: string) => ({ id: los, los, name: '', positionen: [pos(d.erzeugeLv(id), 'be')] });

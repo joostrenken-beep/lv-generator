@@ -25,9 +25,11 @@ export function Entwurf({ d, setze, speichere }: { d: ProjektDetail; setze: Setz
       <h2>Leistungsverzeichnis</h2>
       <section className="karte">
         <p className="grosspreis">{geld(k.summe)} <span className="neben">netto, geschätzt</span></p>
-        {(k.ohnePreis > 0 || k.ohneMenge > 0 || k.neueTexte > 0) && <Hinweis art="warnung">
+        {(k.ohnePreis > 0 || k.ohneMenge > 0 || k.neueTexte > 0 || k.angenommen > 0) && <Hinweis art="warnung">
+          {k.angenommen > 0 && <p>{anzahl(k.angenommen, 'Preis ist', 'Preise sind')} angenommen, weil die Quell-LVs keinen passenden Marktpreis enthalten. Das betrifft {geld(k.summeAngenommen)} der Summe.</p>}
           {k.ohnePreis + k.ohneMenge > 0 && <p>Die Summe ist unvollständig: {anzahl(k.ohnePreis, 'Position', 'Positionen')} ohne Preis, {k.ohneMenge} ohne Menge.</p>}
           {k.neueTexte > 0 && <p>{anzahl(k.neueTexte, 'neuer Text ist', 'neue Texte sind')} noch zu prüfen.</p>}</Hinweis>}
+        <Preisluecken titel={lv.titel} aendere={(p) => aendere(lv.titel.map((t) => ({ ...t, positionen: t.positionen.map((x) => (x.id === p.id ? p : x)) })))} />
         {lv.offen.length > 0 && <details><summary className="auf">{anzahl(lv.offen.length, 'offener Punkt', 'offene Punkte')}</summary>
           {(['unbekannt', 'annahme', 'hinweis'] as const).map((a) => { const x = lv.offen.filter((o) => o.art === a); return x.length > 0 && <div key={a}><b>{OFFEN[a]}</b><ul>{x.map((o) => <li key={o.text}>{o.text}</li>)}</ul></div>; })}</details>}
         {d.veraltet && <Hinweis art="warnung"><p>Angaben oder Regelwerte haben sich seit der Berechnung geändert.</p></Hinweis>}
@@ -37,13 +39,13 @@ export function Entwurf({ d, setze, speichere }: { d: ProjektDetail; setze: Setz
         {lv.geloescht.length > 0 && <Knopf art="text" aktion={async () => { await aendere(lv.titel, { geloescht: [] }); await rechne(); }}>{anzahl(lv.geloescht.length, 'gelöschte Position', 'gelöschte Positionen')} zurückholen</Knopf>}
       </section>
       {nummeriere(lv.titel).map((t, n, alle) => {
-        const i = lv.titel.indexOf(t.titel), summe = schaetze([t.titel]).summe;
+        const i = lv.titel.indexOf(t.titel), { summe, angenommen, ohnePreis } = schaetze([t.titel]);
         const nurPos = (positionen: LvPosition[]) => lv.titel.map((x) => (x === t.titel ? { ...x, positionen } : x));
         return (
           <div key={t.titel.id}>
             {t.los && alle[n - 1]?.los !== t.los && <h3>{t.los}</h3>}
             <details className="gliederung">
-              <summary><span className="oz">{t.oz}</span><span className="name">{t.titel.name}</span><span className="betrag">{geld(summe)}</span></summary>
+              <summary><span className="oz">{t.oz}</span><span className="name">{t.titel.name}</span><span className="betrag">{geld(summe)}</span>{angenommen + ohnePreis > 0 && <span className="marke warnung">{anzahl(angenommen + ohnePreis, 'Preislücke', 'Preislücken')}</span>}</summary>
               <div className="inhalt">
                 {t.positionen.map(({ oz, p }, j) => <Position key={p.id} d={d} oz={oz} p={p} setze={setze}
                   aendere={(x) => aendere(nurPos(t.titel.positionen.map((y) => (y.id === p.id ? x : y))))}
@@ -67,6 +69,26 @@ export function Entwurf({ d, setze, speichere }: { d: ProjektDetail; setze: Setz
       })}
       <Knopf aktion={() => aendere([...lv.titel, { id: `hand-${crypto.randomUUID()}`, los: lv.titel.at(-1)?.los ?? '', name: 'Neuer Titel', positionen: [] }])}>Titel hinzufügen</Knopf>
     </>
+  );
+}
+
+const mitHand = (p: LvPosition): HandFeld[] => [...new Set([...p.hand, 'ep' as const])];
+const mitPreis = (p: LvPosition, w: string): LvPosition => ({ ...p, ep: w || null, preisAnnahme: false, hand: mitHand(p), preisgrund: w ? 'Von Hand eingetragen.' : 'Kein Preis vorhanden.' });
+const bestaetigt = (p: LvPosition): LvPosition => ({ ...p, preisAnnahme: false, hand: mitHand(p), preisgrund: 'Angenommener Preis, von Hand bestätigt. Er stammt nicht aus den Quell-LVs.' });
+
+/** Alle Positionen ohne Marktpreis an einer Stelle, direkt änderbar. */
+function Preisluecken({ titel, aendere }: { titel: LvTitel[]; aendere: (p: LvPosition) => Promise<unknown> }) {
+  const l = nummeriere(titel).flatMap((t) => t.positionen).filter(({ p }) => p.preisAnnahme || p.ep === null);
+  if (!l.length) return null;
+  return (
+    <details><summary className="auf">{anzahl(l.length, 'Preislücke', 'Preislücken')} prüfen</summary>
+      {l.map(({ oz, p }) => <div className="regelwert luecke" key={p.id}>
+        <p><span className="oz">{oz}</span> <b>{p.kurztext || 'ohne Kurztext'}</b></p>
+        <p className="neben">{p.menge === null ? 'Menge fehlt' : `${zahl(p.menge)} ${p.einheit}`}. {p.preisgrund}</p>
+        <Eingabe name="EP" label={`${p.preisAnnahme ? 'Angenommener Preis' : 'Preis fehlt'} (€ je ${p.einheit})`} zahl ab0={false} wert={p.ep ?? ''} setze={(w) => aendere(mitPreis(p, w))} />
+        {p.preisAnnahme && <Knopf aktion={() => aendere(bestaetigt(p))}>Preis bestätigen</Knopf>}
+      </div>)}
+    </details>
   );
 }
 
@@ -94,15 +116,16 @@ function Position({ d, oz, p, setze, aendere, entferne, verschiebe, inTitel, tit
     <details className="position" open={auf} onToggle={(e) => { if (e.target === e.currentTarget) setAuf(e.currentTarget.open); }}>
       <summary><span className="oz">{oz}</span><span className="titel">{p.kurztext || 'ohne Kurztext'}</span>
         <span className="zahlen"><span>{p.menge === null ? 'Menge fehlt' : zahl(p.menge)} {p.einheit}</span><span>{p.ep === null ? 'Preis fehlt' : `× ${geld(p.ep)}`}</span><b className="betrag">{geld(gp)}</b></span>
-        <span className="marken">{p.neu && !p.textGeprueft && <span className="marke warnung">neu, Text prüfen</span>}{p.menge === null && <span className="marke fehler">Menge fehlt</span>}{p.hand.length > 0 && <span className="marke">von Hand geändert</span>}</span></summary>
+        <span className="marken">{p.neu && !p.textGeprueft && <span className="marke warnung">neu, Text prüfen</span>}{p.ep === null && <span className="marke fehler">Preis fehlt</span>}{p.preisAnnahme && <span className="marke warnung">Preis angenommen</span>}{p.menge === null && <span className="marke fehler">Menge fehlt</span>}{p.hand.length > 0 && <span className="marke">von Hand geändert</span>}</span></summary>
       {auf && <div className="formular">
         <p><b>Warum diese Position:</b> {p.grund}</p>
         {p.herkunft ? <p className="neben">Quelle: <a href={`#/pos/${p.herkunft.id}`}>{p.herkunft.lv}, OZ {p.herkunft.oz}</a>, Stand {monat(p.herkunft.preisstand)}, EP {geld(p.herkunft.ep)}</p> : <p className="neben">Keine Quelle in den eingelesenen LVs.</p>}
         <p className="neben">Preis: {p.preisgrund}</p>
+        {p.preisAnnahme && <Knopf aktion={() => aendere(bestaetigt(p))}>Angenommenen Preis bestätigen</Knopf>}
         {p.hinweise.length > 0 && <Hinweis art="warnung"><ul className="schlicht">{p.hinweise.map((h) => <li key={h}>{h}</li>)}</ul></Hinweis>}
         {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
         <div className="paar"><Eingabe name="Menge" label={`Menge (${p.einheit})`} zahl wert={p.menge ?? ''} setze={(w) => hand('menge', { menge: w || null, hinweise: p.hinweise.filter((h) => !h.startsWith('Menge fehlt')) })} />
-          <Eingabe name="EP" label="Einheitspreis (€)" zahl ab0={false} wert={p.ep ?? ''} setze={(w) => hand('ep', { ep: w || null, preisgrund: w ? 'Von Hand eingetragen.' : 'Kein Preis vorhanden.' })} /></div>
+          <Eingabe name="EP" label="Einheitspreis (€)" zahl ab0={false} wert={p.ep ?? ''} setze={(w) => aendere(mitPreis(p, w))} /></div>
         {p.leistung && <details onToggle={async (e) => { if (e.currentTarget.open && !weg) setWeg(await dienst.nachweis(d.id, p.id)); }}><summary className="auf">Rechenweg der Menge</summary>
           {p.hand.includes('menge') && <p>Die Menge ist von Hand geändert. Berechnet war:</p>}
           {weg?.map((n) => <details key={n.ort} className="nachweis"><summary className="zeile"><span>{n.ort}</span><b className="betrag">{n.ergebnis}</b></summary><ul className="schlicht">{n.schritte.map((s) => <li key={s}>{s}</li>)}</ul></details>)}</details>}

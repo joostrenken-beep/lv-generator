@@ -12,8 +12,9 @@ Oberfläche, Ausgaben, Fehlermeldungen und Bezeichner im Code sind deutsch. Zahl
 - **Keine Cloud-KI, keine fremden Server.** Einzige KI ist später Microsoft Copilot über die Zwischenablage.
   CSP und Sperre in `src/netzsperre.ts` nicht lockern; jeder neue Worker importiert sie zuerst.
 - **Ohne KI voll nutzbar.** Alles funktioniert regelbasiert.
-- **Nichts erfinden.** Positionen stammen aus einem Quell-LV oder sind als „neu, Text prüfen“ markiert. Fehlende
-  Preise bleiben leer und werden gemeldet. Abweichungen anzeigen, nie still korrigieren.
+- **Nichts erfinden.** Positionen stammen aus einem Quell-LV oder sind als „neu, Text prüfen“ markiert. Fehlt
+  im neuen LV ein Marktpreis, gilt ein Wert aus `regeln/preisannahmen.yaml`, immer als „Preis angenommen“ markiert und als
+  Lücke gemeldet (Entscheidung des Nutzers). Annahmen nie als Quell- oder Marktpreis ausgeben, nie in Mediane einrechnen. Abweichungen anzeigen, nie still korrigieren.
 - **Alles rückverfolgbar:** Quell-LV, OZ, Jahr, EP und Grund der Aufnahme.
 - **Keine Preise in der Ausschreibung.** X83, Word und PDF enthalten weder Preise noch Bieter noch Herkunft noch
   interne Markierungen. Mit Tests absichern.
