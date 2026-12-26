@@ -38,6 +38,7 @@ export function Entwurf({ d, setze, speichere }: { d: ProjektDetail; setze: Setz
         <p className="neben">Ihre Änderungen an Positionen bleiben erhalten.</p>
         {lv.geloescht.length > 0 && <Knopf art="text" aktion={async () => { await aendere(lv.titel, { geloescht: [] }); await rechne(); }}>{anzahl(lv.geloescht.length, 'gelöschte Position', 'gelöschte Positionen')} zurückholen</Knopf>}
       </section>
+      <a className="knopf haupt" href={`#/projekt/${d.id}/ausgabe`}>Ausgeben als X83, Excel, Word, PDF</a>
       {nummeriere(lv.titel).map((t, n, alle) => {
         const i = lv.titel.indexOf(t.titel), { summe, angenommen, ohnePreis } = schaetze([t.titel]);
         const nurPos = (positionen: LvPosition[]) => lv.titel.map((x) => (x === t.titel ? { ...x, positionen } : x));
@@ -146,7 +147,7 @@ function Position({ d, oz, p, setze, aendere, entferne, verschiebe, inTitel, tit
   );
 }
 
-function Langtext({ wert, setze }: { wert: string; setze: (w: string) => unknown }) {
+export function Langtext({ wert, setze, name = 'Langtext' }: { name?: string; wert: string; setze: (w: string) => unknown }) {
   const [t, setT] = useState(wert);
-  return <label>Langtext<textarea rows={6} value={t} onChange={(e) => setT(e.target.value)} onBlur={() => { if (t !== wert) void setze(t); }} /></label>;
+  return <label>{name}<textarea rows={6} value={t} onChange={(e) => setT(e.target.value)} onBlur={() => { if (t !== wert) void setze(t); }} /></label>;
 }

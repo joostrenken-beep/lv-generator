@@ -1,4 +1,4 @@
-import type { ProjektDienst } from './projekt.ts';
+import type { AusgabeDienst } from './ausgabe.ts';
 import type { Anfrage, Antwort } from './worker.ts';
 
 type Fern<T> = { [K in keyof T]: T[K] extends (...a: infer A) => infer R ? (...a: A) => Promise<Awaited<R>> : never };
@@ -26,7 +26,7 @@ worker.onerror = () => {
 };
 
 /** Alle Methoden des Datendienstes, ausgeführt im Hintergrundprozess. */
-export const dienst = new Proxy({} as Fern<ProjektDienst>, {
+export const dienst = new Proxy({} as Fern<AusgabeDienst>, {
   get: (_, methode: string) => (...args: unknown[]) =>
     new Promise((ja, nein) => {
       offen.set(++nr, { ja, nein });

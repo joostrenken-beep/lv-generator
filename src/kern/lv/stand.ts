@@ -1,4 +1,5 @@
 import { Dez, rundeGeld } from '../zahl.ts';
+import type { Ausgabeangaben } from '../ausgabe/modell.ts';
 import type { Antworten } from './fragen.ts';
 
 export type Kanalart = 'Schmutzwasser' | 'Regenwasser' | '';
@@ -41,7 +42,7 @@ export interface LvEntwurf {
   /** Eingangswerte dieser Berechnung, damit der Rechenweg zum Ergebnis passt */
   grundlage: { antworten: Antworten; haltungen: Haltung[]; werte: Record<string, string>; tiefenstufen: string[]; preisannahmen?: Record<string, string> };
 }
-export interface Stand { antworten: Antworten; haltungen: Haltung[]; plan: Plan; lv: LvEntwurf | null }
+export interface Stand { antworten: Antworten; haltungen: Haltung[]; plan: Plan; lv: LvEntwurf | null; ausgabe?: Ausgabeangaben }
 export const STAND_LEER: Stand = { antworten: {}, haltungen: [], plan: PLAN_LEER, lv: null };
 
 /** Ordnungszahlen ergeben sich aus der Reihenfolge. */

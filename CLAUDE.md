@@ -53,7 +53,12 @@ Oberfläche, Ausgaben, Fehlermeldungen und Bezeichner im Code sind deutsch. Zahl
   angezeigte Rechenweg aufgeht. Zahlen in `mengen.yaml` sind Annahmen; der Nutzer ändert und bestätigt sie in der App.
   Der Arbeitsstand eines Projekts ist ein JSON-Dokument (`stand.ts`), der Verlauf speichert ganze Stände für „Rückgängig“.
   Neuberechnung erhält Handänderungen (`hand`), eigene und gelöschte Positionen.
-- `src/speicher/` `dienst.ts`, `katalog.ts` und `projekt.ts` sind die einzigen Stellen mit SQL. Läuft in `worker.ts`; die Oberfläche nutzt `client.ts`.
+- `src/kern/ausgabe/` `modell.ts` (`AusschreibungsLv`: Datenstand ohne Preis, Bieter, Herkunft, interne Markierung), `x83.ts`, `word.ts`,
+  `pdf.ts` bekommen nur dieses Modell; `excel.ts` ist die einzige Ausgabe mit Preisen und auf jedem Blatt als „intern, vertraulich“
+  gekennzeichnet. `pruefung.ts` sperrt X83/Word/PDF bei fehlenden Angaben, ungeprüften neuen Texten, Bieter- und Quellnamen und
+  Geldbeträgen. Jede X83 wird vor der Ausgabe zurückgelesen und verglichen. `tests/unit/ausgabe.test.ts` durchsucht alle
+  Dateien samt Metadaten nach eingeschleusten Kennwerten; neue interne Felder dort ergänzen. Word und PDF erst bei Bedarf laden.
+- `src/speicher/` `dienst.ts`, `katalog.ts`, `projekt.ts` und `ausgabe.ts` sind die einzigen Stellen mit SQL. Läuft in `worker.ts`; die Oberfläche nutzt `client.ts`.
   Ablage: SQLite im privaten Dateisystem des Browsers (OPFS), nur ein Tab gleichzeitig.
 - `src/ui/` React ohne weitere Bibliotheken, Navigation über den URL-Hash.
 - `src/beispiel/generator.ts` rechnet Summen absichtlich unabhängig vom Rechenkern (BigInt in Cent).
@@ -65,9 +70,10 @@ Regeln: Geld und Mengen als `Dez` (decimal.js), in SQLite als TEXT, nie `number`
 
 Die Schemadateien fehlen noch (`*.xsd` bis zur Klärung der Nutzungsbedingungen nicht einchecken). Bis dahin sind
 Annahmen: `ALNGroupNo`/`ALNSerNo` (Grund-/Alternativposition), `HourIt`, `NotAppl`, `AddText`, `Remark`, `PerfDescr`.
+Die Elementreihenfolge der geschriebenen X83 folgt pyGAEB; Ort und Aufbau von `AddText` (Vorbemerkungen) sind ungeprüft.
 
 ## Etappen
 
 1. Grundgerüst und GAEB-Import (umgesetzt, Abnahme offen) · 2. Datenbank, Suche, Preise (umgesetzt, Abnahme offen) · 3. Dialog, Plan und LV offene Bauweise (umgesetzt mit Annahmen, Abnahme offen) ·
-4. Export · 5. Sanierung · 6. PDF-Import (vorgezogen, umgesetzt, Abnahme offen) · 7. Copilot-Brücke, Prüfbericht, Anleitung.
+4. Export (umgesetzt, Schemaprüfung und Abnahme offen) · 5. Sanierung · 6. PDF-Import (vorgezogen, umgesetzt, Abnahme offen) · 7. Copilot-Brücke, Prüfbericht, Anleitung.
 Nach jeder Etappe Tests zeigen und auf Freigabe warten.

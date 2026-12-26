@@ -269,6 +269,12 @@ export class ProjektDienst extends KatalogDienst {
     return g ? berechne(this.mitWerten(g.werte, g.tiefenstufen), g.antworten, g.haltungen).bedarf.find((b) => b.id === position)?.nachweis ?? [] : [];
   }
 
+  /** Rechenwege aller Positionen, Schlüssel ist die Position. */
+  protected nachweise(id: number): Map<string, Nachweis[]> {
+    const g = this.stand(id).lv?.grundlage;
+    return new Map(g ? berechne(this.mitWerten(g.werte, g.tiefenstufen), g.antworten, g.haltungen).bedarf.map((b) => [b.id, b.nachweis]) : []);
+  }
+
   private aenderePosition(id: number, position: string, f: (p: LvPosition) => LvPosition | null): ProjektDetail {
     const lv = this.stand(id).lv;
     if (!lv) throw new Datenfehler('Das LV ist nicht mehr vorhanden.');

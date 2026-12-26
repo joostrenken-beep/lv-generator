@@ -5,6 +5,7 @@ import { type Haltung, HALTUNG_LEER, type Kanalart, schaetze, type Stand } from 
 import { alsEingabe, alsText, leseDeutscheZahl } from '../kern/zahl.ts';
 import { dienst } from '../speicher/client.ts';
 import type { ProjektDetail } from '../speicher/projekt.ts';
+import { Ausgabe } from './Ausgabe.tsx';
 import { Entwurf } from './Entwurf.tsx';
 import { anzahl, datum, fehlertext, gehe, geld, gibAus, leseDatei, useDaten, zahl } from './hilfen.ts';
 import { Hinweis, Knopf } from './teile.tsx';
@@ -69,6 +70,7 @@ export function ProjektAnsicht({ id, teil, nr }: { id: number; teil: string; nr:
   return <>{zurueck}{teil === 'fragen' ? <Fragen d={d} fragen={fragen} nr={nr} speichere={speichere} />
     : teil === 'haltungen' ? <Haltungen d={d} speichere={speichere} />
     : teil === 'plan' ? <Suspense fallback={<p className="laden">Plan wird geladen …</p>}><Planbild d={d} setze={setze} speichere={speichere} /></Suspense>
+    : teil === 'ausgabe' ? <Ausgabe d={d} speichere={speichere} />
     : teil === 'lv' ? <Entwurf d={d} setze={setze} speichere={speichere} />
     : <Uebersicht d={d} fragen={fragen} setze={setze} />}</>;
 }
@@ -99,6 +101,7 @@ function Uebersicht({ d, fragen, setze }: { d: ProjektDetail; fragen: Frage[]; s
           : <><p>Fragen dürfen offen bleiben. Fehlendes erscheint im LV als offener Punkt.</p>
             <Knopf art="haupt" disabled={!s.haltungen.length} aktion={async () => { const f = await setze(() => dienst.erzeugeLv(d.id)); if (f) setMeldung({ art: 'fehler', t: f }); else gehe(`/projekt/${d.id}/lv`); }}>LV erstellen</Knopf></>}
       </section>
+      {k && <section className="karte"><h3>4. Ausgabe</h3><p>GAEB X83, Word und PDF ohne Preise, Excel mit Preisen für den internen Gebrauch.</p><a className="knopf" href={`#/projekt/${d.id}/ausgabe`}>Ausgeben</a></section>}
       {meldung && <Hinweis art={meldung.art}>{meldung.t}</Hinweis>}
       <details className="karte"><summary className="auf">Umbenennen, Vorlage, Löschen</summary>
         <div className="formular">

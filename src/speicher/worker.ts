@@ -3,7 +3,7 @@ import '../netzsperre.ts';
 import sqlite3InitModule, { type Sqlite3Static } from '@sqlite.org/sqlite-wasm';
 import { ImportFehler } from '../kern/typen.ts';
 import { type Ablage, speicherAblage } from './dienst.ts';
-import { ProjektDienst } from './projekt.ts';
+import { AusgabeDienst } from './ausgabe.ts';
 import { Datenfehler } from './fehler.ts';
 
 const DATEI = '/lv.db';
@@ -49,7 +49,7 @@ async function waehleAblage(sqlite3: Sqlite3Static): Promise<Ablage> {
 
 const bereit = (async () => {
   const sqlite3 = await sqlite3InitModule();
-  const dienst = new ProjektDienst(sqlite3, await waehleAblage(sqlite3));
+  const dienst = new AusgabeDienst(sqlite3, await waehleAblage(sqlite3));
   await dienst.starte();
   return dienst;
 })();
@@ -72,7 +72,8 @@ self.onmessage = (e: MessageEvent<Anfrage>) => {
       const text = f instanceof Error ? f.message : String(f);
       antwort = { nr, ok: false, text: bekannt ? text : /quota|SQLITE_FULL|disk is full/i.test(text) ? 'Der Speicherplatz auf dem Gerät reicht nicht aus.' : `Unerwarteter Fehler: ${text}` };
     }
-    self.postMessage(antwort);
+    // Lässt sich ein Ergebnis nicht übergeben, würde die Oberfläche sonst ewig warten.
+    try { self.postMessage(antwort); } catch (f) { self.postMessage({ nr, ok: false, text: `Unerwarteter Fehler: ${String(f)}` } satisfies Antwort); }
   });
 };
 
