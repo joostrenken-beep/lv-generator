@@ -1,0 +1,279 @@
+import { readFileSync } from 'node:fs';
+import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
+import { strToU8, zipSync } from 'fflate';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { BEISPIEL_PROJEKTE, type BLv, gaebXml } from '../../src/beispiel/generator.ts';
+import { BEISPIEL_STAND } from '../../src/beispiel/projekt.ts';
+import { leseRegeln } from '../../src/kern/katalog/regeln.ts';
+import { berechne, tiefenstufeVon } from '../../src/kern/lv/berechnung.ts';
+import { leseFormel, mitWerten, rechne } from '../../src/kern/lv/formel.ts';
+import { type Antworten, passendeFragen } from '../../src/kern/lv/fragen.ts';
+import { leseHaltungsliste } from '../../src/kern/lv/haltungsliste.ts';
+import { planAlsHaltungen, setzeAnschluss, setzeSchacht, streckenlaenge } from '../../src/kern/lv/plan.ts';
+import { leseRegelwerk } from '../../src/kern/lv/regelwerk.ts';
+import { type Haltung, HALTUNG_LEER, type LvPosition, nummeriere, type Plan, PLAN_LEER, schaetze } from '../../src/kern/lv/stand.ts';
+import { Dez } from '../../src/kern/zahl.ts';
+import { speicherAblage } from '../../src/speicher/dienst.ts';
+import { MIGRATIONEN } from '../../src/speicher/migrationen.ts';
+import { type ProjektDetail, ProjektDienst } from '../../src/speicher/projekt.ts';
+
+const datei = (n: string) => readFileSync(new URL(`../../regeln/${n}.yaml`, import.meta.url), 'utf8');
+const [fragen, mengen, leistungen] = [datei('fragen'), datei('mengen'), datei('leistungen')];
+const r = leseRegelwerk(fragen, mengen, leistungen);
+const b = (s: string) => new TextEncoder().encode(s);
+const h = (n: Partial<Haltung>): Haltung => ({ ...HALTUNG_LEER, id: 'x', von: 'A', bis: 'B', laenge: '10', dn: '250', werkstoff: 'PP', tiefeAnfang: '2', tiefeEnde: '2', anschluesse: '0', ...n });
+const mengeVon = (a: Antworten, hs: Haltung[], id: string) => berechne(r, a, hs).bedarf.find((x) => x.id === id)?.menge?.toString() ?? null;
+
+describe('Formeln', () => {
+  const w = { a: new Dez(2), b: new Dez(3), leer: null };
+  it.each([['a + b * 2', '8'], ['(a + b) * 2', '10'], ['a ^ b', '8'], ['10 - a - b', '5'], ['max(a, b)', '3'], ['aufrunden(b / a)', '2'], ['a > b', '0'], ['a < b', '1'], ['-a + 1', '-1'], ['a / 0', null], ['leer * 0', null], ['fremd + 1', null]])('%s = %s', (f, e) => expect(rechne(leseFormel(f), w)?.toString() ?? null).toBe(e));
+  it.each(['a +', '(a', 'a b', 'alert(a)', 'max(a)', 'a.b', 'a; b'])('lehnt „%s“ ab', (f) => expect(() => leseFormel(f)).toThrow(/Formel/));
+  it('setzt Zahlen mit den nötigen Klammern ein', () => expect(mitWerten(leseFormel('a * (b - 1) / leer'), w)).toBe('2,00 × (3,00 − 1) ÷ ?'));
+});
+
+describe('Regeldateien', () => {
+  it('verwenden nur bekannte Einheiten und Leistungsbereiche', () => {
+    const k = leseRegeln(datei('merkmale')), einheiten = new Set(k.einheiten.values()), bereiche = k.bereiche.map((x) => x.name);
+    for (const l of r.leistungen) { expect(einheiten, l.id).toContain(l.einheit); expect(bereiche, l.id).toContain(l.titel); }
+    expect(new Set(r.leistungen.map((l) => l.id)).size).toBe(r.leistungen.length);
+  });
+  it('melden Tippfehler in Verweisen', () => {
+    expect(() => leseRegelwerk(fragen, mengen, leistungen.replace('{umleitung: ja}', '{umleitng: ja}'))).toThrow('umleitng');
+    expect(() => leseRegelwerk(fragen, mengen, leistungen.replace('{umleitung: ja}', '{umleitung: jaa}'))).toThrow('jaa');
+    expect(() => leseRegelwerk(fragen, mengen.replace('dn / 1000', 'dnn / 1000'), leistungen)).toThrow('dnn');
+  });
+  it('tragen den Status „fachlich zu prüfen“', () => expect(r.status).toContain('fachlich zu prüfen'));
+  it('Fragen erscheinen nur, wenn sie passen', () => {
+    const id = (a: Antworten) => passendeFragen(r, a).map((f) => f.id);
+    expect(id({})).not.toContain('altkanal_dn');
+    expect(id({ art: 'Erneuerung in neuer Trasse', altkanal: 'Verdämmen' })).toContain('altkanal_dn');
+    // Eine alte Antwort auf eine nicht mehr gestellte Frage wirkt nicht weiter.
+    expect(id({ art: 'Neubau', altkanal: 'Verdämmen' })).not.toContain('altkanal_dn');
+  });
+});
+
+describe('Mengen, von Hand nachgerechnet', () => {
+  // Abnahmefall: 5 Haltungen, Grundwasser, 10 Anschlüsse. Grabenbreite DN 250: 1,20 × 0,25 + 2 × 0,35 + 2 × 0,10 = 1,20 m; DN 300: 1,26 m.
+  const m = (id: string) => mengeVon(BEISPIEL_STAND.antworten, BEISPIEL_STAND.haltungen, id);
+  it.each([
+    // 40×1,2×1,65 + 45,5×1,2×1,85 + 38×1,2×2,15 + 50×1,2×2,65 = 79,20 + 101,01 + 98,04 + 159,00
+    ['aushub|über 1,75 bis 3,50 m', '437.25'],
+    // 26,5 × 1,26 × (3,75 − 0,60)
+    ['aushub|über 3,50 bis 5,00 m', '105.18'],
+    // 2 × (40×2,25 + 45,5×2,45 + 38×2,75 + 50×3,25 + 26,5×3,75)
+    ['verbau', '1135.7'],
+    // Sohle tiefer als 2,60 m nur bei den Haltungen 3 bis 5: ⌈38/8⌉ + ⌈50/8⌉ + ⌈26,5/8⌉
+    ['wasser_vor', '16'],
+    // 173,5 × 1,60 + 26,5 × 1,66 + Anschlüsse 60 × 1,50 = 277,60 + 43,99 + 90,00
+    ['asphalt_auf', '411.59'],
+    ['rohr|DN 250|Steinzeug', '173.5'], ['rohr|DN 300|Steinzeug', '26.5'], ['an_rohr|DN 150', '60'], ['an_kanal', '10'],
+    // 60 × 1,10 × (2,15 − 0,60) = 102,30
+    ['an_aushub', '102.3'],
+    ['abdeckung', '6'], ['suchgraben', '6'], ['verdichtung', '4'], ['verkehr', '5'],
+    // Aushub 644,73 − eingebaut 251,97
+    ['abfuhr', '392.76'],
+  ])('%s = %s', (id, e) => expect(m(id)).toBe(e));
+
+  it('Aushub = wieder eingebaut + abgefahren', () => expect(new Dez(m('aushub|über 1,75 bis 3,50 m')!).plus(m('aushub|über 3,50 bis 5,00 m')!).plus(m('an_aushub')!).minus(m('verfuellen')!).toString()).toBe(m('abfuhr')));
+  it('jede Menge hat einen Rechenweg, dessen Teile die Menge ergeben', () => {
+    for (const x of berechne(r, BEISPIEL_STAND.antworten, BEISPIEL_STAND.haltungen).bedarf) {
+      expect(x.nachweis.length, x.id).toBeGreaterThan(0);
+      const summe = x.nachweis.reduce((s, n) => s.plus(n.ergebnis.split(' ')[0]!.replace(/\./g, '').replace(',', '.')), new Dez(0));
+      expect(summe.toString(), x.id).toBe(x.menge!.toString());
+    }
+  });
+  it('Verbau erst oberhalb der Grenztiefe', () => {
+    // Grabentiefe 1,10 + 0,15 = 1,25 ist noch nicht darüber
+    expect(mengeVon({}, [h({ tiefeAnfang: '1.1', tiefeEnde: '1.1' })], 'verbau')).toBeNull();
+    // 1,26 m: 2 × 10 × 1,26
+    expect(mengeVon({}, [h({ tiefeAnfang: '1.11', tiefeEnde: '1.11' })], 'verbau')).toBe('25.2');
+  });
+  it('fehlende Angaben lassen die Menge leer und werden benannt, nie null oder null Euro', () => {
+    const x = berechne(r, { belag: 'Asphalt' }, [h({ tiefeEnde: '' }), h({ von: 'B', bis: 'C' })]).bedarf.find((y) => y.leistung.id === 'aushub' && y.menge === null)!;
+    expect(x.fehlt).toEqual(['Haltung A bis B: Tiefe am Ende']);
+    expect(berechne(r, {}, [h({})]).bedarf.find((y) => y.leistung.id === 'aushub')!.fehlt).toEqual(['Haltung A bis B: Oberfläche und Oberbau']);
+  });
+  it('unbekannte Bedingungen werden offene Punkte, verneinte und nicht gestellte nicht', () => {
+    const t = (a: Antworten) => berechne(r, a, [h({})]).offen.map((o) => o.text).join('\n');
+    expect(t({})).toContain('„Umleitung beschildern und vorhalten“');
+    expect(t({ sperrung: 'Vollsperrung', umleitung: null })).toContain('„Umleitung beschildern und vorhalten“');
+    expect(t({ sperrung: 'halbseitige Sperrung' })).not.toContain('Umleitung');
+    expect(t({ art: 'Neubau' })).not.toContain('Altkanal');
+  });
+  it('Annahmen werden verwendet und genannt', () => {
+    const e = berechne(r, { boden: 'teilweise', belag: 'Unbefestigt' }, [h({})]);
+    expect(e.offen).toContainEqual({ art: 'annahme', text: 'Welcher Anteil ist einbaufähig? Angenommen: 50 %.' });
+    // Verfüllen: 10 × 1,20 × (2,15 − 0,75) = 16,80, davon 50 %
+    expect(e.bedarf.find((x) => x.id === 'verfuellen')!.menge!.toString()).toBe('8.4');
+  });
+  it('Grundwasser unter der Sohle braucht keine Wasserhaltung', () => {
+    const e = berechne(r, { grundwasser: 'ja', grundwasserstand: '5' }, [h({})]);
+    expect(e.bedarf.some((x) => x.leistung.titel === 'Wasserhaltung')).toBe(false);
+    expect(e.offen.some((o) => o.text.includes('unter allen Grabensohlen'))).toBe(true);
+  });
+  it('getrennte Lose rechnen getrennt', () => {
+    const e = berechne(r, { system: 'beide', lose: 'ja', leitungen: '2' }, [h({ kanal: 'Schmutzwasser' }), h({ kanal: 'Regenwasser', von: 'R1', bis: 'R2', laenge: '30' }), h({ von: 'C', bis: 'D' })]);
+    expect(e.bedarf.filter((x) => x.leistung.id === 'rohr').map((x) => [x.los, x.menge!.toString()])).toEqual([['Los Schmutzwasser', '10'], ['Los Regenwasser', '30']]);
+    expect(e.bedarf.filter((x) => x.leistung.id === 'be')).toHaveLength(2);
+    expect(e.bedarf.filter((x) => x.leistung.id === 'suchgraben')).toHaveLength(1);
+    expect(e.offen.some((o) => o.text.includes('fehlt die Kanalart'))).toBe(true);
+  });
+  it('abweichende Schachtzahl gilt und wird erklärt', () => {
+    const e = berechne(r, { schaechte_neu: '1' }, [h({})]).bedarf.find((x) => x.leistung.id === 'schacht')!;
+    expect([e.menge!.toString(), e.hinweise.length]).toEqual(['1', 1]);
+    expect(mengeVon({ schaechte_neu: '0' }, [h({})], 'abdeckung')).toBeNull();
+  });
+  it('Tiefenstufen an den Grenzen', () => expect(['1.75', '1.76', '5', '5.01'].map((t) => tiefenstufeVon(new Dez(t), r.tiefenstufen))).toEqual(['bis 1,75 m', 'über 1,75 bis 3,50 m', 'über 3,50 bis 5,00 m', 'über 5,00 m']));
+});
+
+describe('Haltungsliste', () => {
+  const zeile = { von: 'S1', bis: 'S2', laenge: '45.5', dn: '250' };
+  it('liest CSV in UTF-8 und Windows-Kodierung', () => {
+    const t = 'Kanalart;Von;Bis;Länge (m);DN;Tiefe Anfang;Anschlüsse\r\nSW;S1;S2;45,50;DN 250;2,4;3\r\n;;;;;;\r\nSumme;;;45,50;;;\r\n';
+    const soll = [{ ...HALTUNG_LEER, ...zeile, kanal: 'Schmutzwasser', tiefeAnfang: '2.4', anschluesse: '3' }];
+    expect(leseHaltungsliste(b(`\uFEFF${t}`))).toEqual(soll);
+    expect(leseHaltungsliste(new Uint8Array(Buffer.from(t, 'latin1')))).toEqual(soll);
+  });
+  it('liest Excel', () => {
+    const x = zipSync({
+      'xl/workbook.xml': strToU8('<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="T" sheetId="1" r:id="rId7"/></sheets></workbook>'),
+      'xl/_rels/workbook.xml.rels': strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId7" Type="x" Target="worksheets/blatt.xml"/></Relationships>'),
+      'xl/sharedStrings.xml': strToU8('<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Von</t></si><si><r><t>Bi</t></r><r><t>s</t></r></si><si><t>Länge</t></si><si><t>DN</t></si></sst>'),
+      'xl/worksheets/blatt.xml': strToU8('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="2"><c r="A2" t="s"><v>0</v></c><c r="B2" t="s"><v>1</v></c><c r="D2" t="s"><v>2</v></c><c r="E2" t="s"><v>3</v></c></row><row r="3"><c r="A3" t="inlineStr"><is><t>S1</t></is></c><c r="B3" t="inlineStr"><is><t>S2</t></is></c><c r="D3"><v>45.499999999999996</v></c><c r="E3"><v>250</v></c></row></sheetData></worksheet>'),
+    }) as Uint8Array<ArrayBuffer>;
+    expect(leseHaltungsliste(x)).toEqual([{ ...HALTUNG_LEER, ...zeile }]);
+  });
+  it.each([['Von;Bis;Länge\nS1;S2;45.5', 'Zeile 2, Länge'], ['Von;Bis;Länge\nS1;S2;-3', 'größer als 0'], ['Von;Bis\nS1;S2', 'Kopfzeile'], ['Von;Bis;Länge\n', 'keine Haltungen'], ['Von;Bis;Länge;DN\nS1;S2;4;12', 'Nennweite']])('meldet Fehler: %j', (t, f) => expect(() => leseHaltungsliste(b(t))).toThrow(f));
+});
+
+describe('Plan', () => {
+  it('misst über den Maßstab, verbindet Schächte und zählt Anschlüsse', () => {
+    // 100 Bildpunkte = 50 m
+    let p: Plan = { ...PLAN_LEER, massstab: { a: { x: 0, y: 0 }, b: { x: 100, y: 0 }, meter: '50' } }, name: string | null = null;
+    for (const q of [{ x: 0, y: 0 }, { x: 60, y: 80 }, { x: 160, y: 80 }]) ({ plan: p, name } = setzeSchacht(p, q, name, 5));
+    expect([streckenlaenge(p, 0), streckenlaenge(p, 1)]).toEqual(['50', '50']);
+    // In der Nähe eines Schachtes entsteht kein neuer; dieselbe Verbindung nicht doppelt.
+    expect(setzeSchacht(p, { x: 61, y: 81 }, 'S1', 5).plan.schaechte).toHaveLength(3);
+    expect(setzeSchacht(p, { x: 61, y: 81 }, 'S1', 5).plan.strecken).toHaveLength(2);
+    p = setzeAnschluss(setzeAnschluss(p, { x: 120, y: 100 }), { x: 20, y: 40 });
+    const l = planAlsHaltungen(p, [h({ id: 'alt', von: 'S1', bis: 'S2', laenge: '1' })], () => 'neu');
+    expect(l.map((x) => [x.id, x.von, x.bis, x.laenge, x.dn, x.anschluesse])).toEqual([['alt', 'S1', 'S2', '50', '250', '1'], ['neu', 'S2', 'S3', '50', '', '1']]);
+  });
+});
+
+const sqlite3 = await sqlite3InitModule();
+describe('LV-Entwurf', () => {
+  let d: ProjektDienst, id: number;
+  const lade = async (lv: BLv) => { const x = b(gaebXml(lv, '86')), v = await d.pruefeImport('x', x, null); return d.speichere('x', x, v.vorschlag, null); };
+  const pos = (p: ProjektDetail, k: string): LvPosition => p.stand.lv!.titel.flatMap((t) => t.positionen).find((x) => x.id === k)!;
+  const setze = (p: ProjektDetail, k: string, n: Partial<LvPosition>) => d.speichereStand(id, { lv: { ...p.stand.lv!, titel: p.stand.lv!.titel.map((t) => ({ ...t, positionen: t.positionen.map((x) => (x.id === k ? { ...x, ...n } : x)) })) } });
+  beforeEach(async () => { d = new ProjektDienst(sqlite3, speicherAblage(sqlite3)); await d.starte(); for (const lv of BEISPIEL_PROJEKTE) await lade(lv); id = d.legeBeispielAn(); });
+
+  it('übernimmt passende Quellpositionen mit Herkunft und Grund', () => {
+    const p = pos(d.erzeugeLv(id), 'rohr|DN 250|Steinzeug');
+    expect(p).toMatchObject({ kurztext: 'Rohr Steinzeug DN 250 verlegen', menge: '173.5', neu: false });
+    expect(p.herkunft).toMatchObject({ projekt: 'Beispielprojekt C (erfunden)', oz: '01.03.0010', preisstand: '2025-10' });
+    expect(p.grund).toContain('Haltungsliste');
+    expect(p.hinweise.join()).toContain('2 gleich lautende Positionen');
+  });
+  it('nutzt nach dem Zusammenfassen den Median aller Projekte', () => {
+    const ids = d.suche({ text: 'Rohr Steinzeug', bereich: '', nennweite: '', einheit: '', ab: 0 }).funde.map((f) => f.id);
+    d.fasseZusammen(ids, 'Rohr');
+    const p = pos(d.erzeugeLv(id), 'rohr|DN 250|Steinzeug');
+    expect([p.ep, p.preisgrund]).toEqual(['118.35', 'Median aus 3 Projekten, nicht hochgerechnet.']);
+    expect(p.hinweise.join()).not.toContain('gleich lautende');
+  });
+  it('erfindet nichts: ohne Quelle kein Preis und Markierung „neu“', () => {
+    for (const p of d.erzeugeLv(id).stand.lv!.titel.flatMap((t) => t.positionen)) if (!p.herkunft) expect(p, p.id).toMatchObject({ neu: true, ep: null, textGeprueft: false });
+  });
+  it('widersprechende Nennweite, Tiefe oder Verbauart nur als Alternative', () => {
+    const p = d.erzeugeLv(id);
+    expect(pos(p, 'rohr|DN 300|Steinzeug')).toMatchObject({ neu: true, alternativen: [{ name: 'Rohr Steinzeug DN 250 verlegen', hinweis: 'Nennweite DN 250 statt DN 300' }] });
+    expect(pos(p, 'aushub|über 3,50 bis 5,00 m')).toMatchObject({ neu: true, alternativen: [{ hinweis: 'Tiefe über 1,75 bis 3,50 m' }] });
+    expect(pos(p, 'verbau').alternativen[0]!.hinweis).toContain('Gleitschienenverbau statt Verbauplatten');
+  });
+  it('Alternative wählen, die alte bleibt als Alternative', () => {
+    const p = pos(d.erzeugeLv(id), 'verbau'), n = pos(d.waehleQuelle(id, 'verbau', p.alternativen[0]!.id), 'verbau');
+    expect([n.kurztext, n.menge, n.hand]).toEqual(['Verbau, Gleitschienen', '1135.7', ['quelle']]);
+    expect(n.alternativen.map((a) => a.name)).toContain('Verbau, Verbauplatten');
+    expect(pos(d.erzeugeLv(id), 'verbau').kurztext).toBe('Verbau, Gleitschienen');
+  });
+  it('Neuberechnung erhält Handänderungen, eigene und gelöschte Positionen', () => {
+    let p = d.erzeugeLv(id);
+    p = setze(p, 'be', { ep: '999', hand: ['ep'] });
+    p = d.ergaenze(id, '|Verbau', null);
+    const lv = p.stand.lv!;
+    d.speichereStand(id, { lv: { ...lv, geloescht: ['tv'], titel: lv.titel.map((t) => ({ ...t, positionen: t.positionen.filter((x) => x.id !== 'tv') })) } });
+    p = d.speichereStand(id, { haltungen: [...BEISPIEL_STAND.haltungen, h({ id: 'n', von: 'S6', bis: 'S7' })] });
+    expect(p.veraltet).toBe(true);
+    // Der Rechenweg gehört bis zur Neuberechnung zum alten Stand.
+    expect(d.nachweis(id, 'dicht')).toHaveLength(5);
+    p = d.erzeugeLv(id);
+    expect(p.veraltet).toBe(false);
+    expect([pos(p, 'be').ep, pos(p, 'dicht').menge, pos(p, 'tv')]).toEqual(['999', '210', undefined]);
+    expect(p.stand.lv!.titel.find((t) => t.name === 'Verbau')!.positionen.at(-1)!.leistung).toBeNull();
+    expect(d.nachweis(id, 'dicht')).toHaveLength(6);
+  });
+  it('entfallene Handänderungen werden gemeldet', () => {
+    setze(d.erzeugeLv(id), 'umleitung', {}); setze(d.projekt(id), 'verkehr', { ep: '1', hand: ['ep'] });
+    d.speichereStand(id, { antworten: { ...BEISPIEL_STAND.antworten, sperrung: 'keine Sperrung' } });
+    expect(d.erzeugeLv(id).stand.lv!.offen.some((o) => o.text.includes('von Hand geändert und ist nach den neuen Angaben entfallen'))).toBe(true);
+  });
+  it('Rückgängig stellt den vorigen Stand wieder her', () => {
+    const vor = d.erzeugeLv(id).stand;
+    setze(d.projekt(id), 'be', { ep: '1' });
+    expect(d.macheRueckgaengig(id).stand).toEqual(vor);
+    expect(d.macheRueckgaengig(id).stand.lv).toBeNull();
+    expect(d.projekt(id).rueckgaengig).toBe(false);
+  });
+  it('Quell-LV gelöscht: Entwurf und Herkunftsangabe bleiben', () => {
+    const p = pos(d.erzeugeLv(id), 'be');
+    for (const l of d.listeLvs()) d.loesche(l.id);
+    expect(pos(d.projekt(id), 'be')).toEqual(p);
+  });
+  it('Summe zählt nur Positionen mit Menge und Preis', () => {
+    const p = (n: Partial<LvPosition>) => ({ ...pos(d.projekt(id), 'be'), ...n });
+    d.erzeugeLv(id);
+    expect(schaetze([{ id: '', los: '', name: '', positionen: [p({ menge: '3', ep: '1.115' }), p({ menge: null }), p({ ep: null, neu: true })] }])).toEqual({ summe: '3.35', ohnePreis: 1, ohneMenge: 1, neueTexte: 1 });
+  });
+  it('nummeriert mit und ohne Lose', () => {
+    const t = (los: string) => ({ id: los, los, name: '', positionen: [pos(d.erzeugeLv(id), 'be')] });
+    expect(nummeriere([t('')])[0]!.positionen[0]!.oz).toBe('01.0010');
+    expect(nummeriere([t('A'), t('B')]).map((x) => x.positionen[0]!.oz)).toEqual(['01.01.0010', '02.01.0010']);
+  });
+  it('Regelwert ändern wirkt auf die Mengen, leeren stellt die Vorgabe her', () => {
+    d.aendereRegelwert('arbeitsraum', '0,50', true);
+    // Breite 1,50 statt 1,20: 437,25 × 1,5 / 1,2 = 546,5625; je Haltung gerundet 99,00 + 126,26 + 122,55 + 198,75
+    expect(pos(d.erzeugeLv(id), 'aushub|über 1,75 bis 3,50 m').menge).toBe('546.56');
+    expect(() => d.aendereRegelwert('arbeitsraum', '0.5', false)).toThrow('keine gültige Zahl');
+    expect(() => d.aendereRegelwert('tiefenstufen', '3; 2', false)).toThrow('aufsteigende');
+    d.aendereRegelwert('arbeitsraum', '', false);
+    expect(d.projekt(id).veraltet).toBe(true);
+    expect(d.regelwerte()[0]).toMatchObject({ wert: '0,35', geprueft: false });
+  });
+  it('Vorlage überträgt Antworten ohne Ort und Haltungen', () => {
+    d.speichereVorlage(id, 'Standard');
+    const s = d.projekt(d.legeProjektAn('Neu', d.vorlagen()[0]!.id)).stand;
+    expect([s.antworten.boden, s.antworten.ort, s.haltungen.length]).toEqual(['teilweise', undefined, 0]);
+  });
+  it('neuer Plan verwirft alte Eintragungen, auch beim Rückgängigmachen', () => {
+    d.speichereStand(id, { plan: { ...PLAN_LEER, seite: 3 } }); d.speichereStand(id, { haltungen: [] });
+    expect(d.speicherePlan(id, 'p.pdf', b('x')).stand.plan).toEqual(PLAN_LEER);
+    expect(d.macheRueckgaengig(id).stand.plan).toEqual(PLAN_LEER);
+  });
+  it('ohne Haltungen gibt es kein LV', () => expect(() => d.erzeugeLv(d.legeProjektAn('leer'))).toThrow('mindestens eine Haltung'));
+  it('Sicherung enthält die Maßnahmen', async () => {
+    const vor = d.erzeugeLv(id), s = await d.sichere('geheim-geheim-1');
+    d.loescheProjekt(id);
+    await d.stelleWiederHer(s, 'geheim-geheim-1');
+    expect(d.projekt(id).stand).toEqual(vor.stand);
+  });
+  it('Datenbank der vorigen Fassung wird ergänzt', async () => {
+    const a = speicherAblage(sqlite3), alt = new sqlite3.oo1.DB(':memory:');
+    for (const m of MIGRATIONEN.slice(0, 3)) alt.exec(m);
+    alt.exec('PRAGMA user_version = 3');
+    await a.ersetze(sqlite3.capi.sqlite3_js_db_export(alt) as Uint8Array<ArrayBuffer>);
+    const n = new ProjektDienst(sqlite3, a); await n.starte();
+    expect(n.projektListe()).toEqual([]);
+  });
+});

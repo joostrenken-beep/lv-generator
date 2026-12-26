@@ -145,3 +145,41 @@ textarea { display: block; width: 100%; margin-top: .25rem; padding: .5rem .6rem
 .preise .blass .betrag { color: var(--neben); text-decoration: line-through; }
 dd { overflow-wrap: anywhere; min-width: 0; }
 .karte > label:not(.dateiwahl) { display: block; margin-top: .75rem; }
+.regelwert { padding: .75rem 0; border-top: 1px solid var(--linie); }
+.schritte { list-style: none; margin: 0; padding: 0; }
+.schritte a { display: flex; justify-content: space-between; align-items: center; gap: .5rem; min-height: 44px; padding: .4rem 0; border-top: 1px solid var(--linie); text-decoration: none; }
+.schritte .marke { color: var(--text); }
+.schritte .marke.gut { color: var(--gruen); }
+a.knopf { text-decoration: none; }
+.frage { display: block; border: 1px solid var(--linie); padding: 1rem; margin: .75rem 0; }
+.frage legend { float: left; width: 100%; margin-bottom: .25rem; }
+.frage > * { clear: both; }
+.optionen label { display: flex; align-items: center; gap: .6rem; min-height: 44px; font-weight: 400; }
+.optionen input { width: 1.4rem; min-height: 1.4rem; margin: 0; flex: none; accent-color: var(--akzent); }
+.unbekannt { color: var(--neben); }
+.miteinheit { display: flex; align-items: center; gap: .6rem; }
+.miteinheit input { flex: 1; min-width: 0; }
+.schlicht { list-style: none; margin: 0; padding: 0; }
+.schlicht li { margin: .3rem 0; overflow-wrap: anywhere; }
+.nachweis { border-top: 1px solid var(--linie); }
+.nachweis > summary { min-height: 44px; cursor: pointer; }
+.nachweis li { font-size: .875rem; }
+.position > .formular { padding: .25rem .4rem 1rem; }
+.gliederung .fund { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.gliederung .gliederung, .gliederung .karte { background: var(--grund); }
+.werkzeuge { position: sticky; top: 0; z-index: 1; background: var(--grund); padding: .4rem 0; }
+.werkzeug { display: flex; border: 1px solid var(--akzent); border-radius: 6px; overflow: hidden; }
+.werkzeug button { flex: 1; min-width: 0; min-height: 44px; padding: 0 .25rem; border: 0; background: var(--flaeche); color: var(--akzent); font: inherit; font-weight: 600; cursor: pointer; }
+.werkzeug button[aria-pressed=true] { background: var(--haupt); color: var(--auf-haupt); }
+.werkzeug button:disabled { color: var(--neben); opacity: .6; }
+.planrahmen { overflow: auto; max-height: 65vh; border: 1px solid var(--linie); background: #fff; margin: .5rem 0; }
+.planblatt { position: relative; }
+.planblatt canvas { display: block; width: 100%; height: auto; }
+.planblatt svg { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: manipulation; }
+.planblatt .mass { stroke: #a3261d; fill: none; }
+.planblatt .strecke { stroke: #0d6875; }
+.planblatt .schacht { stroke: #0d6875; fill: #fff; }
+.planblatt .schacht.aktiv { fill: #f6cc7c; }
+.planblatt .anschluss { stroke: #7a4b00; fill: #f6cc7c; }
+.planblatt text { fill: #17262b; stroke: #fff; paint-order: stroke; font-weight: 700; }
+@media (max-width: 420px) { nav a { padding-inline: .1rem; font-size: .875rem; } }

@@ -13,7 +13,7 @@ export class RegelFehler extends Error {}
 
 const istTabelle = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
-function suchwort(roh: unknown, wo: string): Suchwort {
+export function suchwort(roh: unknown, wo: string): Suchwort {
   if (typeof roh !== 'string' || !roh.replace('=', '').trim()) throw new RegelFehler(`${wo}: Suchwörter müssen Text sein, gefunden wurde „${String(roh)}“.`);
   const ganz = roh.startsWith('='), wort = roh.slice(ganz ? 1 : 0).trim();
   // Jedes Leerzeichen erlaubt auch Kommas oder Zeilenumbrüche dazwischen.

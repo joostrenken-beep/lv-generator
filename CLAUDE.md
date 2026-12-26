@@ -45,7 +45,14 @@ Oberfläche, Ausgaben, Fehlermeldungen und Bezeichner im Code sind deutsch. Zahl
   Andere Einheit, Nennweite oder Tiefenstufe, auch nur einseitig bekannt, wird nie gemeinsam vorgeschlagen.
   Ändert sich das Programm der Einordnung: `EINORDNUNG_FASSUNG` in `src/speicher/katalog.ts` erhöhen.
 - `src/kern/preise/` Median (ein Wert je Projekt), Preisindex. Verschiedene Basisjahre nie mischen.
-- `src/speicher/` `dienst.ts` und `katalog.ts` sind die einzigen Stellen mit SQL. Läuft in `worker.ts`; die Oberfläche nutzt `client.ts`.
+- `src/kern/lv/` neues LV: `regelwerk.ts` liest `regeln/fragen.yaml`, `mengen.yaml`, `leistungen.yaml` und prüft alle Verweise;
+  `formel.ts` (eigener Parser, kein eval), `berechnung.ts` (Antworten + Haltungen → Leistungen, Mengen, Rechenweg, offene Punkte),
+  `auswahl.ts` (Quellposition und Alternativen), `plan.ts` (Messen im Plan), `haltungsliste.ts` (CSV/Excel).
+  Unbekannte Werte ergeben eine leere Menge, nie 0. Zwischengrößen auf 3, Teilmengen auf 2 Stellen gerundet, damit der
+  angezeigte Rechenweg aufgeht. Zahlen in `mengen.yaml` sind Annahmen; der Nutzer ändert und bestätigt sie in der App.
+  Der Arbeitsstand eines Projekts ist ein JSON-Dokument (`stand.ts`), der Verlauf speichert ganze Stände für „Rückgängig“.
+  Neuberechnung erhält Handänderungen (`hand`), eigene und gelöschte Positionen.
+- `src/speicher/` `dienst.ts`, `katalog.ts` und `projekt.ts` sind die einzigen Stellen mit SQL. Läuft in `worker.ts`; die Oberfläche nutzt `client.ts`.
   Ablage: SQLite im privaten Dateisystem des Browsers (OPFS), nur ein Tab gleichzeitig.
 - `src/ui/` React ohne weitere Bibliotheken, Navigation über den URL-Hash.
 - `src/beispiel/generator.ts` rechnet Summen absichtlich unabhängig vom Rechenkern (BigInt in Cent).
@@ -60,6 +67,6 @@ Annahmen: `ALNGroupNo`/`ALNSerNo` (Grund-/Alternativposition), `HourIt`, `NotApp
 
 ## Etappen
 
-1. Grundgerüst und GAEB-Import (umgesetzt, Abnahme offen) · 2. Datenbank, Suche, Preise (umgesetzt, Abnahme offen) · 3. Dialog und LV offene Bauweise, dazu Plan hochladen, Maßstab setzen, Haltungen und Anschlüsse antippen ·
+1. Grundgerüst und GAEB-Import (umgesetzt, Abnahme offen) · 2. Datenbank, Suche, Preise (umgesetzt, Abnahme offen) · 3. Dialog, Plan und LV offene Bauweise (umgesetzt mit Annahmen, Abnahme offen) ·
 4. Export · 5. Sanierung · 6. PDF-Import (vorgezogen, umgesetzt, Abnahme offen) · 7. Copilot-Brücke, Prüfbericht, Anleitung.
 Nach jeder Etappe Tests zeigen und auf Freigabe warten.

@@ -105,4 +105,15 @@ export const MIGRATIONEN: string[] = [
     PRIMARY KEY (reihe, basisjahr, quartal)
   ) WITHOUT ROWID;
   `,
+  `
+  -- Neue LVs. Der ganze Arbeitsstand liegt als JSON in „stand“ (Aufbau: src/kern/lv/stand.ts).
+  CREATE TABLE projekt (id INTEGER PRIMARY KEY, name TEXT NOT NULL, stand TEXT NOT NULL, geaendert_am TEXT NOT NULL);
+  CREATE TABLE projekt_plan (projekt_id INTEGER PRIMARY KEY REFERENCES projekt(id) ON DELETE CASCADE, name TEXT NOT NULL, inhalt BLOB NOT NULL);
+  -- Frühere Stände für „Rückgängig“
+  CREATE TABLE projekt_verlauf (id INTEGER PRIMARY KEY, projekt_id INTEGER NOT NULL REFERENCES projekt(id) ON DELETE CASCADE, stand TEXT NOT NULL);
+  CREATE INDEX projekt_verlauf_p ON projekt_verlauf(projekt_id);
+  CREATE TABLE vorlage (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, antworten TEXT NOT NULL);
+  -- Vom Nutzer geänderte oder freigegebene Regelwerte. wert NULL = Vorgabe gilt.
+  CREATE TABLE regelwert (name TEXT PRIMARY KEY, wert TEXT, geprueft INTEGER NOT NULL DEFAULT 0);
+  `,
 ];

@@ -54,12 +54,12 @@ describe('Korrektur der Einordnung', () => {
     await lade(BEISPIEL_LV, '86', 'auftrag', '2024-03');
     // Stand vor Etappe 2 herstellen: Tabellen der dritten Fassung entfernen.
     const db = (d as unknown as { db: { exec(s: string): void } }).db;
-    db.exec('DROP TRIGGER einordnung_weg; DROP TABLE suche; DROP TABLE einordnung; DROP TABLE katalog_zuordnung; DROP TABLE katalog_position; DROP TABLE katalog_abgelehnt; DROP TABLE preisindex; DELETE FROM einstellung; PRAGMA user_version = 2;');
+    db.exec('DROP TRIGGER einordnung_weg; DROP TABLE suche; DROP TABLE einordnung; DROP TABLE katalog_zuordnung; DROP TABLE katalog_position; DROP TABLE katalog_abgelehnt; DROP TABLE preisindex; DROP TABLE projekt_plan; DROP TABLE projekt_verlauf; DROP TABLE projekt; DROP TABLE vorlage; DROP TABLE regelwert; DELETE FROM einstellung; PRAGMA user_version = 2;');
     const ablage = speicherAblage(sqlite3);
     await ablage.ersetze(sqlite3.capi.sqlite3_js_db_export(db as never) as Uint8Array<ArrayBuffer>);
     d = new KatalogDienst(sqlite3, ablage);
     await d.starte();
-    expect(MIGRATIONEN).toHaveLength(3);
+    expect(MIGRATIONEN).toHaveLength(4);
     expect(such('steinzeug').funde[0]).toMatchObject({ bereich: 'Rohrleitungen' });
   });
 });

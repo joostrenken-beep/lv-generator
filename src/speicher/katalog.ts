@@ -291,7 +291,7 @@ export class KatalogDienst extends Dienst {
     return m;
   }
 
-  private preisbild(ids: number[], bereich: string, zielmenge: string | null): Preisbild {
+  protected preisbild(ids: number[], bereich: string, zielmenge: string | null): Preisbild {
     const e = this.preiseinstellung(), reihe = e.zuordnung[bereich] || e.standard, index = this.reihen().get(reihe) ?? null;
     const zeilen = this.alle<{ id: number; lvId: number; lv: string; projekt: string; projektId: number; oz: string; preisart: Preisart; preisstand: string; menge: string | null; ep: string }>(
       `SELECT p.id, l.id AS lvId, l.bezeichnung AS lv, q.name AS projekt, q.id AS projektId, p.oz, l.preisart, coalesce(l.preisstand, '') AS preisstand, p.menge, p.ep

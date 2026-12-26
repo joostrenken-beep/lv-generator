@@ -1,0 +1,52 @@
+# Fragen des geführten Dialogs. Reihenfolge = Reihenfolge in der App.
+# typ: text, zahl, auswahl, mehrfach   wenn: Frage erscheint nur bei diesen Antworten
+# annahme: gilt, solange die Antwort unbekannt ist; steht dann als offener Punkt im Ergebnis
+status: fachlich zu prüfen
+abschnitte:
+  - name: Allgemein
+    fragen:
+      - {id: ort, text: Wo liegt die Maßnahme?, typ: text, hilfe: Ort und Straßen}
+      - {id: system, text: Welche Kanäle werden gebaut?, typ: auswahl, optionen: [Schmutzwasser, Regenwasser, beide]}
+      - {id: lose, text: Sollen Schmutz- und Regenwasser getrennte Lose werden?, typ: auswahl, optionen: [ja, nein], wenn: {system: beide}, annahme: nein}
+      - {id: bauzeit, text: Wie lange ist die geplante Bauzeit?, typ: zahl, einheit: Wochen, hilfe: Unbekannt heißt - die App schätzt sie aus der Kanallänge.}
+      - {id: beteiligte, text: Wer ist noch beteiligt?, typ: mehrfach, optionen: [Straßenbaulastträger, Andere Versorgungssparten, Kostenteilung mit Dritten]}
+      - {id: unterlagen, text: Welche Unterlagen liegen vor?, typ: mehrfach, optionen: [Baugrundgutachten, Vermessung, TV-Inspektion, Leitungsauskünfte]}
+  - name: Verkehr und Baustelle
+    fragen:
+      - {id: sperrung, text: Wie wird der Verkehr geregelt?, typ: auswahl, optionen: [Vollsperrung, halbseitige Sperrung, keine Sperrung]}
+      - {id: umleitung, text: Ist eine Umleitung nötig?, typ: auswahl, optionen: [ja, nein], wenn: {sperrung: Vollsperrung}}
+      - {id: verkehr_besonders, text: Was ist beim Verkehr zu beachten?, typ: mehrfach, optionen: [Busverkehr, Anliegerzufahrten, Rettungswege]}
+      - {id: besonderheiten, text: Was trifft auf die Baustelle zu?, typ: mehrfach, optionen: [Beengte Verhältnisse, Fehlende Lagerflächen, Baumschutz, Beweissicherung, Kampfmittelverdacht, Denkmalschutz]}
+      - {id: baeume, text: Wie viele Bäume sind zu schützen?, typ: zahl, einheit: Stück, wenn: {besonderheiten: Baumschutz}}
+  - name: Kanal
+    fragen:
+      - {id: art, text: Was ist geplant?, typ: auswahl, optionen: [Neubau, Erneuerung in gleicher Trasse, Erneuerung in neuer Trasse]}
+      - {id: altkanal, text: Was geschieht mit dem Altkanal?, typ: auswahl, optionen: [Ausbau, Verdämmen, bleibt liegen], wenn: {art: [Erneuerung in gleicher Trasse, Erneuerung in neuer Trasse]}}
+      - {id: altkanal_dn, text: Welche Nennweite hat der Altkanal?, typ: zahl, einheit: mm, wenn: {altkanal: Verdämmen}}
+      - {id: abflusslenkung, text: Muss der Abfluss während der Bauzeit umgeleitet werden?, typ: auswahl, optionen: [ja, nein], wenn: {art: [Erneuerung in gleicher Trasse, Erneuerung in neuer Trasse]}}
+  - name: Boden und Grundwasser
+    fragen:
+      - {id: boden, text: Ist der Aushub wieder einbaufähig?, typ: auswahl, optionen: [vollständig, teilweise, nicht]}
+      - {id: einbauanteil, text: Welcher Anteil ist einbaufähig?, typ: zahl, einheit: "%", wenn: {boden: teilweise}, annahme: 50}
+      - {id: schadstoffe, text: Sind Schadstoffe im Boden oder Asphalt zu erwarten?, typ: auswahl, optionen: [ja, nein]}
+      - {id: belastete_menge, text: Wie viel Boden ist voraussichtlich belastet?, typ: zahl, einheit: m3, wenn: {schadstoffe: ja}}
+      - {id: grundwasser, text: Steht Grundwasser im Graben an?, typ: auswahl, optionen: [ja, nein]}
+      - {id: grundwasserstand, text: Wie tief steht das Grundwasser unter Gelände?, typ: zahl, einheit: m, wenn: {grundwasser: ja}}
+      - {id: wassereinleitung, text: Wohin wird das geförderte Wasser geleitet?, typ: auswahl, optionen: [Regenwasserkanal, Gewässer, Versickerung], wenn: {grundwasser: ja}}
+      - {id: verbauart, text: Welcher Verbau ist vorgesehen?, typ: auswahl, optionen: [Verbauplatten, Gleitschienenverbau, Kanaldielen, Spundwand]}
+      - {id: leitungen, text: Wie viele Leitungen kreuzen den Graben?, typ: zahl, einheit: Stück}
+  - name: Anschlüsse
+    fragen:
+      - {id: anschluesse_neu, text: Werden Anschlussleitungen hergestellt oder erneuert?, typ: auswahl, optionen: [ja, nein]}
+      - {id: anschluss_laenge, text: Wie lang ist eine Anschlussleitung im Mittel?, typ: zahl, einheit: m, wenn: {anschluesse_neu: ja}, annahme: 6}
+      - {id: anschluss_dn, text: Welche Nennweite haben die Anschlüsse?, typ: zahl, einheit: mm, wenn: {anschluesse_neu: ja}, annahme: 150}
+      - {id: anschluss_tiefe, text: Wie tief liegen die Anschlüsse im Mittel?, typ: zahl, einheit: m, wenn: {anschluesse_neu: ja}, annahme: 2}
+      - {id: anschluss_bis, text: Bis wohin werden die Anschlüsse erneuert?, typ: auswahl, optionen: [Grundstücksgrenze, Revisionsschacht, Gebäude], wenn: {anschluesse_neu: ja}}
+  - name: Schächte und Oberfläche
+    fragen:
+      - {id: schacht_dn, text: Welchen Durchmesser haben die Schächte?, typ: zahl, einheit: mm, annahme: 1000}
+      - {id: schaechte_neu, text: Wie viele der Schächte werden neu gebaut?, typ: zahl, einheit: Stück, hilfe: Unbekannt heißt - alle Schächte der Haltungsliste.}
+      - {id: belag, text: Welche Oberfläche ist vorhanden?, typ: auswahl, optionen: [Asphalt, Pflaster, Unbefestigt]}
+      - {id: oberbau_cm, text: Wie dick ist der gesamte Oberbau?, typ: zahl, einheit: cm, wenn: {belag: [Asphalt, Pflaster]}, annahme: 60}
+      - {id: wiederherstellung, text: Was wird wiederhergestellt?, typ: auswahl, optionen: [nur Graben, ganze Fahrbahn], wenn: {belag: [Asphalt, Pflaster]}, annahme: nur Graben}
+      - {id: fahrbahnbreite, text: Wie breit ist die Fahrbahn?, typ: zahl, einheit: m, wenn: {wiederherstellung: ganze Fahrbahn}}

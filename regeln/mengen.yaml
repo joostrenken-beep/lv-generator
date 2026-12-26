@@ -1,0 +1,36 @@
+# Werte und Formeln der Mengenermittlung.
+# ACHTUNG: Alle Zahlen sind Annahmen des Programmierers und keiner Norm entnommen.
+# Bitte fachlich prüfen und in der App unter "Mehr" anpassen.
+status: Annahme, fachlich zu prüfen
+werte:
+  arbeitsraum: {wert: 0.35, einheit: m, text: Arbeitsraum je Seite neben dem Rohr}
+  mindestbreite: {wert: 0.90, einheit: m, text: Kleinste Grabenbreite}
+  verbau_ab: {wert: 1.25, einheit: m, text: Verbau ab dieser Grabentiefe}
+  verbaudicke: {wert: 0.10, einheit: m, text: Dicke des Verbaus je Seite}
+  aussen_faktor: {wert: 1.20, einheit: "", text: Rohraußendurchmesser als Vielfaches der Nennweite}
+  bettung: {wert: 0.15, einheit: m, text: Bettung unter dem Rohr}
+  ueberdeckung: {wert: 0.30, einheit: m, text: Abdeckung über dem Rohrscheitel}
+  ueberstand: {wert: 0.20, einheit: m, text: Zusätzlicher Oberflächenaufbruch je Seite}
+  tagesleistung: {wert: 8, einheit: m/Tag, text: Kanalbauleistung je Arbeitstag}
+  arbeitstage: {wert: 5, einheit: Tage/Woche, text: Arbeitstage je Woche}
+  pruefabstand: {wert: 50, einheit: m, text: Grabenlänge je Verdichtungsprüfung}
+  suchgraben: {wert: 1.5, einheit: m3, text: Aushub je Suchgraben}
+  bodendichte: {wert: 1.8, einheit: t/m3, text: Gewicht des Bodens für die Entsorgung}
+# Obergrenzen der Tiefenstufen in m
+tiefenstufen: [1.75, 3.50, 5.00]
+# Zwischengrößen je Haltung, von oben nach unten berechnet. Vergleiche ergeben 1 oder 0.
+groessen:
+  tiefe_mittel: (tiefe_anfang + tiefe_ende) / 2
+  rohr_aussen: dn / 1000 * aussen_faktor
+  grabentiefe: tiefe_mittel + bettung
+  verbaut: grabentiefe > verbau_ab
+  grabenbreite: max(rohr_aussen + 2 * arbeitsraum, mindestbreite) + verbaut * 2 * verbaudicke
+  leitungszone_hoehe: bettung + rohr_aussen + ueberdeckung
+  aushub: laenge * grabenbreite * max(grabentiefe - oberbau, 0)
+  verfuellung: laenge * grabenbreite * max(grabentiefe - oberbau - leitungszone_hoehe, 0)
+# Dieselben Größen für alle Anschlussleitungen zusammen
+anschluss:
+  laenge: anschluesse * anschluss_laenge
+  tiefe_anfang: anschluss_tiefe
+  tiefe_ende: anschluss_tiefe
+  dn: anschluss_dn
