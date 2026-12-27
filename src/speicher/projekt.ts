@@ -9,7 +9,7 @@ import { type Auswahl, begruende, type Quelle, waehle } from '../kern/lv/auswahl
 import { type Bedarf, berechne, type Nachweis } from '../kern/lv/berechnung.ts';
 import type { Antworten, Frage } from '../kern/lv/fragen.ts';
 import { leseHaltungsliste } from '../kern/lv/haltungsliste.ts';
-import { erzeugeLangtext, leseLangtexte } from '../kern/lv/langtext.ts';
+import { erzeugeKurztext, erzeugeLangtext, type Langtexte, leseLangtexte, platzhalter, vorlagenfehler } from '../kern/lv/langtext.ts';
 import { lesePreisannahmen, nimmPreisAn, type Preisstufe } from '../kern/lv/preisannahme.ts';
 import { leseRegelwerk, type Regelwerk } from '../kern/lv/regelwerk.ts';
 import { type Alternative, type Haltung, type Herkunft, type LvEntwurf, type LvPosition, type LvTitel, PLAN_LEER, type Stand, STAND_LEER } from '../kern/lv/stand.ts';
@@ -27,6 +27,7 @@ const STUFEN = 'tiefenstufen';
 export interface ProjektZeile { id: number; name: string; geaendertAm: string; haltungen: number; positionen: number }
 export interface ProjektDetail { id: number; name: string; stand: Stand; planName: string | null; rueckgaengig: boolean; veraltet: boolean }
 export interface Regelwert { name: string; text: string; einheit: string; vorgabe: string; wert: string; geprueft: boolean }
+export interface Langtextvorlage { leistung: string; titel: string; name: string; vorgabe: string; text: string; geprueft: boolean }
 
 /** Erweitert den Datendienst um neue Projekte: Antworten, Haltungen, Plan und LV-Entwurf. */
 export class ProjektDienst extends KatalogDienst {
@@ -67,6 +68,56 @@ export class ProjektDienst extends KatalogDienst {
     this.db.exec({ sql: 'INSERT INTO regelwert VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET wert = excluded.wert, geprueft = excluded.geprueft', bind: [name, t && t !== w.vorgabe ? t : null, geprueft ? 1 : 0] });
     this.geaendert();
   }
+  // ---- Langtextvorlagen ----
+
+  langtextvorlagen(): Langtextvorlage[] {
+    const eigen = new Map(this.alle<{ leistung: string; text: string | null; geprueft: string | null }>('SELECT * FROM langtextvorlage').map((z) => [z.leistung, z]));
+    return vorgabe.leistungen.flatMap((l) => {
+      const v = langtextvorlagen.get(l.id), e = eigen.get(l.id), text = e?.text ?? v;
+      return v && text ? [{ leistung: l.id, titel: l.titel, name: [l.text, ...(l.wenn?.wiederherstellung ?? [])].join(', '), vorgabe: v, text, geprueft: e?.geprueft === text }] : [];
+    });
+  }
+  platzhalter(): { name: string; text: string }[] { return platzhalter(vorgabe.fragen); }
+  /** Leerer Text stellt die Vorgabe wieder her. Eine Freigabe gilt sofort auch in vorhandenen LVs, wenn der Text dort unverändert ist. */
+  aendereLangtextvorlage(leistung: string, text: string, geprueft: boolean): void {
+    const v = langtextvorlagen.get(leistung), t = text.replace(/\r\n?/g, '\n').trim() || v;
+    if (!v || !t) throw new Datenfehler('Diese Vorlage gibt es nicht.');
+    const f = vorlagenfehler(t, vorgabe.fragen);
+    if (f) throw new Datenfehler(`${f} Die Vorlage ist nicht gespeichert.`);
+    this.db.transaction(() => {
+      this.db.exec({ sql: 'INSERT INTO langtextvorlage VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET text = excluded.text, geprueft = excluded.geprueft', bind: [leistung, t === v ? null : t, geprueft ? t : null] });
+      if (geprueft) for (const p of this.alle<{ id: number; stand: string }>('SELECT id, stand FROM projekt')) {
+        const neu = JSON.stringify(this.mitFreigaben(JSON.parse(p.stand) as Stand));
+        if (neu !== p.stand) this.db.exec({ sql: 'UPDATE projekt SET stand = ? WHERE id = ?', bind: [neu, p.id] });
+      }
+      this.geaendert();
+    });
+  }
+  /** Gibt die Vorlage dieser Position frei. Nur möglich, solange die Position genau den Text der Vorlage trägt. */
+  gibVorlageFrei(id: number, position: string): ProjektDetail {
+    const s = this.stand(id), p = s.lv?.titel.flatMap((t) => t.positionen).find((x) => x.id === position);
+    const v = this.langtextvorlagen().find((x) => x.leistung === p?.leistung);
+    if (!p || !v || !this.vorlagentexte(s).get(p.id)?.(p)) throw new Datenfehler('Der Text entspricht nicht mehr der Vorlage. Bitte nur diesen Text bestätigen oder das LV neu berechnen.');
+    this.aendereLangtextvorlage(v.leistung, v.text, true);
+    return this.projekt(id);
+  }
+  private texte(): Langtexte { return new Map(this.langtextvorlagen().map((v) => [v.leistung, v.text])); }
+  /** Je Position des Bedarfs eine Prüfung, ob ihr Text unverändert aus der heutigen Vorlage stammt. */
+  private vorlagentexte(s: Stand): Map<string, (p: LvPosition) => boolean> {
+    const g = s.lv?.grundlage, texte = this.texte();
+    return new Map((g ? berechne(this.mitWerten(g.werte, g.tiefenstufen), g.antworten, g.haltungen).bedarf : []).map((b) => {
+      const kurz = erzeugeKurztext(b), lang = erzeugeLangtext(b, g!.antworten, texte);
+      return [b.id, (p) => p.neu && p.kurztext === kurz && p.langtext === lang];
+    }));
+  }
+  /** Bestätigt alle Texte, die unverändert aus einer freigegebenen Vorlage stammen. */
+  private mitFreigaben(s: Stand): Stand {
+    const frei = new Set(this.langtextvorlagen().filter((v) => v.geprueft).map((v) => v.leistung));
+    if (!s.lv || !frei.size) return s;
+    const passt = this.vorlagentexte(s);
+    return { ...s, lv: { ...s.lv, titel: s.lv.titel.map((t) => ({ ...t, positionen: t.positionen.map((p) => (!p.textGeprueft && p.leistung !== null && frei.has(p.leistung) && passt.get(p.id)?.(p) ? { ...p, textGeprueft: true } : p)) })) } };
+  }
+
   private regelwerk(): Regelwerk {
     const w = new Map(this.regelwerte().map((x) => [x.name, x.wert]));
     return this.mitWerten(Object.fromEntries(vorgabe.werte.map((x) => [x.name, alsText(leseDeutscheZahl(w.get(x.name)))!])), w.get(STUFEN)!.split(';').map((x) => alsText(leseDeutscheZahl(x))!));
@@ -74,8 +125,12 @@ export class ProjektDienst extends KatalogDienst {
   private mitWerten(werte: Record<string, string>, stufen: string[]): Regelwerk {
     return { ...vorgabe, werte: vorgabe.werte.map((x) => ({ ...x, wert: werte[x.name] ? new Dez(werte[x.name]!) : x.wert })), tiefenstufen: stufen.map((x) => new Dez(x)) };
   }
+  private eigeneVorlagen(): true | Record<string, string> {
+    const e = this.langtextvorlagen().filter((v) => v.text !== v.vorgabe);
+    return e.length ? Object.fromEntries(e.map((v) => [v.leistung, v.text])) : true;
+  }
   private grundlage(r: Regelwerk, s: Stand): LvEntwurf['grundlage'] {
-    return { antworten: s.antworten, haltungen: s.haltungen, werte: Object.fromEntries(r.werte.map((w) => [w.name, alsText(w.wert)!])), tiefenstufen: r.tiefenstufen.map((t) => alsText(t)!), preisannahmen: Object.fromEntries(this.preisstufen().map((p) => [p.schluessel, alsText(p.preis)!])), langtexte: true };
+    return { antworten: s.antworten, haltungen: s.haltungen, werte: Object.fromEntries(r.werte.map((w) => [w.name, alsText(w.wert)!])), tiefenstufen: r.tiefenstufen.map((t) => alsText(t)!), preisannahmen: Object.fromEntries(this.preisstufen().map((p) => [p.schluessel, alsText(p.preis)!])), langtexte: this.eigeneVorlagen() };
   }
 
   // ---- Projekte ----
@@ -133,7 +188,7 @@ export class ProjektDienst extends KatalogDienst {
   macheRueckgaengig(id: number): ProjektDetail {
     const v = this.alle<{ id: number; stand: string }>('SELECT id, stand FROM projekt_verlauf WHERE projekt_id = ? ORDER BY id DESC LIMIT 1', [id])[0];
     if (v) this.db.transaction(() => {
-      this.db.exec({ sql: 'UPDATE projekt SET stand = ? WHERE id = ?', bind: [v.stand, id] });
+      this.db.exec({ sql: 'UPDATE projekt SET stand = ? WHERE id = ?', bind: [JSON.stringify(this.mitFreigaben(JSON.parse(v.stand) as Stand)), id] });
       this.db.exec({ sql: 'DELETE FROM projekt_verlauf WHERE id = ?', bind: [v.id] });
       this.geaendert();
     });
@@ -205,16 +260,15 @@ export class ProjektDienst extends KatalogDienst {
     });
   }
 
-  private baue(b: Bedarf, quellen: Quelle[], antworten: Antworten): LvPosition {
-    const a = waehle(b, quellen), menge = alsText(b.menge), m = b.merkmale;
+  private baue(b: Bedarf, quellen: Quelle[], antworten: Antworten, texte: Langtexte): LvPosition {
+    const a = waehle(b, quellen), menge = alsText(b.menge);
     const q = a.gewaehlt && this.ausQuelle(a.gewaehlt.id, menge);
     // Der Median zählt nur bestätigte Zusammenfassungen. Auf ungenutzte Preise hinweisen.
     const gruppe = (i: number) => this.db.selectValue('SELECT katalog_id FROM katalog_zuordnung WHERE position_id = ?', [i]) as number | undefined;
     const eigene = a.gewaehlt ? gruppe(a.gewaehlt.id) : undefined;
     const ungenutzt = a.gleiche.filter((i) => eigene === undefined || gruppe(i) !== eigene).length;
-    const zusatz = [m.Werkstoff, m.Nennweite, m.Verbauart, m.Tiefenstufe && `Tiefe ${m.Tiefenstufe}`].filter(Boolean).join(', ');
     return {
-      id: b.id, leistung: b.leistung.id, menge, kurztext: [b.leistung.text, zusatz].filter(Boolean).join(', '), langtext: erzeugeLangtext(b, antworten, langtextvorlagen), einheit: b.leistung.einheit, ep: null,
+      id: b.id, leistung: b.leistung.id, menge, kurztext: erzeugeKurztext(b), langtext: erzeugeLangtext(b, antworten, texte), einheit: b.leistung.einheit, ep: null,
       neu: true, textGeprueft: false, herkunft: null, preisgrund: 'Kein Preis vorhanden.', hand: [], alternativen: this.alternativen(a), grund: begruende(b, a),
       ...(q ?? {}), hinweise: [...b.fehlt.map((f) => `Menge fehlt. Unbekannt: ${f}.`), ...b.hinweise, ...(ungenutzt ? [`${ungenutzt} gleich lautende ${ungenutzt === 1 ? 'Position ist' : 'Positionen sind'} noch nicht zusammengefasst und ${ungenutzt === 1 ? 'fehlt' : 'fehlen'} im Median.`] : []), ...(a.gewaehlt?.offen ?? []).map((o) => `${o}.`), ...(q?.hinweise ?? [])],
     };
@@ -234,7 +288,7 @@ export class ProjektDienst extends KatalogDienst {
     const s = this.stand(id), r = this.regelwerk();
     if (!s.haltungen.length) throw new Datenfehler('Bitte tragen Sie zuerst mindestens eine Haltung ein.');
     const { bedarf, offen } = berechne(r, s.antworten, s.haltungen);
-    const stufen = this.preisstufen(), quellen = this.quellen(), alt = new Map(s.lv?.titel.flatMap((t) => t.positionen.map((p) => [p.id, p] as const)) ?? []);
+    const texte = this.texte(), stufen = this.preisstufen(), quellen = this.quellen(), alt = new Map(s.lv?.titel.flatMap((t) => t.positionen.map((p) => [p.id, p] as const)) ?? []);
     const geloescht = s.lv?.geloescht ?? [], titel: LvTitel[] = [];
     const finde = (los: string, name: string): LvTitel => {
       let t = titel.find((x) => x.los === los && x.name === name);
@@ -243,7 +297,7 @@ export class ProjektDienst extends KatalogDienst {
     };
     for (const b of bedarf) {
       if (geloescht.includes(b.id)) continue;
-      let p = this.baue(b, quellen, s.antworten);
+      let p = this.baue(b, quellen, s.antworten, texte);
       const v = alt.get(b.id);
       if (v?.hand.length) {
         if (v.hand.includes('menge')) p.menge = v.menge;
@@ -263,7 +317,7 @@ export class ProjektDienst extends KatalogDienst {
     // Eine Handänderung an einer Position, die es nicht mehr gibt, nicht still verlieren.
     const da = new Set(bedarf.map((b) => b.id));
     for (const v of alt.values()) if (v.leistung !== null && v.hand.length && !da.has(v.id)) offen.push({ art: 'hinweis', text: `„${v.kurztext}“ war von Hand geändert und ist nach den neuen Angaben entfallen. Mit „Rückgängig“ kommt sie zurück.` });
-    return this.speichereStand(id, { lv: { titel, offen, geloescht, grundlage: this.grundlage(r, s) } });
+    return this.speichereStand(id, { lv: this.mitFreigaben({ ...s, lv: { titel, offen, geloescht, grundlage: this.grundlage(r, s) } }).lv });
   }
 
   /** Rechenweg passend zum gespeicherten LV, auch wenn Angaben inzwischen geändert wurden. */

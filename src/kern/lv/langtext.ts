@@ -9,17 +9,33 @@ export type Langtexte = Map<string, string>;
 const MERKMALE = ['Nennweite', 'Werkstoff', 'Verbauart', 'Tiefenstufe'];
 const PLATZ = /\{([^}]*)\}/g;
 
+export const platzhalter = (fragen: Frage[]): { name: string; text: string }[] => [...MERKMALE.map((name) => ({ name, text: `${name} der Position` })), ...fragen.map((q) => ({ name: q.id, text: q.text }))];
+
+/** Beschreibt den ersten Fehler einer Vorlage oder gibt null zurück. */
+export function vorlagenfehler(t: string, fragen: Frage[]): string | null {
+  const bekannt = new Set(platzhalter(fragen).map((x) => x.name)), fremd = [...t.matchAll(PLATZ)].find((m) => !bekannt.has(m[1]!));
+  if (fremd) return `Den Platzhalter „${fremd[1]}“ gibt es nicht.`;
+  return /[{}]/.test(t.replace(PLATZ, '')) ? 'Eine geschweifte Klammer ist nicht geschlossen.' : null;
+}
+
 export function leseLangtexte(yaml: string, leistungen: Leistung[], fragen: Frage[]): Langtexte {
   const d = parseDocument(yaml), f = d.errors[0];
   if (f) throw new RegelFehler(`langtexte.yaml: Schreibfehler in Zeile ${f.linePos?.[0].line ?? '?'}.`);
-  const texte = new Map(Object.entries((d.toJS() as { texte: Record<string, unknown> }).texte)), bekannt = new Set([...MERKMALE, ...fragen.map((q) => q.id)]);
-  for (const [k, t] of texte) {
+  const texte: Langtexte = new Map();
+  for (const [k, t] of Object.entries((d.toJS() as { texte: Record<string, unknown> }).texte)) {
     if (!leistungen.some((l) => l.id === k)) throw new RegelFehler(`langtexte.yaml: Die Leistung „${k}“ gibt es nicht.`);
     if (typeof t !== 'string' || !t.trim()) throw new RegelFehler(`langtexte.yaml, ${k}: Der Text fehlt.`);
-    const fremd = [...t.matchAll(PLATZ)].find((m) => !bekannt.has(m[1]!));
-    if (fremd) throw new RegelFehler(`langtexte.yaml, ${k}: Den Platzhalter „${fremd[1]}“ gibt es nicht.`);
+    const e = vorlagenfehler(t, fragen);
+    if (e) throw new RegelFehler(`langtexte.yaml, ${k}: ${e}`);
+    texte.set(k, t.trim());
   }
-  return texte as Langtexte;
+  return texte;
+}
+
+/** Kurztext einer automatisch erstellten Position. */
+export function erzeugeKurztext({ leistung, merkmale: m }: Bedarf): string {
+  const zusatz = [m.Werkstoff, m.Nennweite, m.Verbauart, m.Tiefenstufe && `Tiefe ${m.Tiefenstufe}`].filter(Boolean).join(', ');
+  return [leistung.text, zusatz].filter(Boolean).join(', ');
 }
 
 /** Langtext aus der Vorlage. Zeilen, zu denen ein Wert noch unbekannt ist, entfallen. Nichts wird geraten. */

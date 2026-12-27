@@ -153,3 +153,30 @@ test('jede Sperre einer Position lässt sich auf der Ausgabeseite klären', asyn
   await page.getByRole('button', { name: 'PDF', exact: true }).click();
   await expect(page.getByText('LV_Beispiel_Kanalbau_erfunden.pdf')).toBeVisible();
 });
+
+test('Vorlage freigeben und eigene Fassung schreiben', async ({ page }) => {
+  await fokusBleibt(page);
+  await bisAusgabe(page);
+  const url = page.url();
+  await page.getByText('22 Positionen hier klären').click();
+  await page.locator('.klaeren').first().getByRole('button', { name: 'Text und Vorlage sind geprüft' }).click();
+  await expect(page.locator('.klaeren')).toHaveCount(21);
+
+  await page.getByRole('link', { name: 'Vorlagen bearbeiten' }).click();
+  await expect(page.getByText('38 von 39 Vorlagen fachlich zu prüfen')).toBeVisible();
+  await page.getByText('Vorlagen ansehen und ändern').click();
+  const v = page.locator('.vorlage').filter({ hasText: 'Optische Inspektion' });
+  await v.locator('summary').click();
+  await v.getByRole('textbox').fill('Eigene Fassung für die Inspektion.');
+  await v.getByLabel('Fachlich geprüft').click();
+  await expect(page.getByText('37 von 39 Vorlagen')).toBeVisible();
+  await expect(v.getByText('eigene Fassung', { exact: true })).toBeVisible();
+  if (BILDER) await page.screenshot({ path: `${BILDER}/vorlagen.png` });
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  await page.goto(url.replace('/ausgabe', '/lv'));
+  await page.getByRole('button', { name: 'Neu berechnen' }).click();
+  await page.getByRole('link', { name: /Ausgeben als X83/ }).click();
+  await expect(page.getByText('20 Positionen hier klären')).toBeVisible();
+});

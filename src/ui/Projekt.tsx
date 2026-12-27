@@ -70,7 +70,7 @@ export function ProjektAnsicht({ id, teil, nr }: { id: number; teil: string; nr:
   return <>{zurueck}{nichtGespeichert && <div className="oben"><Hinweis art="fehler">Die letzte Änderung wurde nicht gespeichert: {nichtGespeichert}</Hinweis></div>}{teil === 'fragen' ? <Fragen d={d} fragen={fragen} nr={nr} speichere={speichere} />
     : teil === 'haltungen' ? <Haltungen d={d} speichere={speichere} />
     : teil === 'plan' ? <Suspense fallback={<p className="laden">Plan wird geladen …</p>}><Planbild d={d} setze={setze} speichere={speichere} /></Suspense>
-    : teil === 'ausgabe' ? <Ausgabe d={d} speichere={speichere} />
+    : teil === 'ausgabe' ? <Ausgabe d={d} setze={setze} speichere={speichere} />
     : teil === 'lv' ? <Entwurf d={d} setze={setze} speichere={speichere} />
     : <Uebersicht d={d} fragen={fragen} setze={setze} />}</>;
 }

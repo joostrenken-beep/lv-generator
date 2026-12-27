@@ -16,7 +16,8 @@ Oberfläche, Ausgaben, Fehlermeldungen und Bezeichner im Code sind deutsch. Zahl
   im neuen LV ein Marktpreis, gilt ein Wert aus `regeln/preisannahmen.yaml`, immer als „Preis angenommen“ markiert und als
   Lücke gemeldet (Entscheidung des Nutzers). Annahmen nie als Quell- oder Marktpreis ausgeben, nie in Mediane einrechnen.
   Langtexte solcher Positionen kommen aus `regeln/langtexte.yaml` (`lv/langtext.ts`), eigene Formulierungen ohne Normen; unbekannte Werte lassen die
-  Zeile entfallen, jeder Text ist einzeln zu bestätigen. Abweichungen anzeigen, nie still korrigieren.
+  Zeile entfallen, jeder Text ist zu bestätigen, einzeln oder über die Freigabe der
+  Vorlage (`langtextvorlage`, gilt nur für genau diesen Wortlaut und nur für Positionen, deren Text unverändert aus der Vorlage stammt). Abweichungen anzeigen, nie still korrigieren.
 - **Alles rückverfolgbar:** Quell-LV, OZ, Jahr, EP und Grund der Aufnahme.
 - **Keine Preise in der Ausschreibung.** X83, Word und PDF enthalten weder Preise noch Bieter noch Herkunft noch
   interne Markierungen. Mit Tests absichern.

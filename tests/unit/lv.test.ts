@@ -251,6 +251,40 @@ describe('LV-Entwurf', () => {
     expect(() => leseLangtexte('texte: {rohr: "{Farbe}"}', r.leistungen, r.fragen)).toThrow('Platzhalter „Farbe“');
     expect(() => leseLangtexte('texte: {xy: a}', r.leistungen, r.fragen)).toThrow('gibt es nicht');
   });
+  describe('Langtextvorlagen', () => {
+    const vorlage = (l: string) => d.langtextvorlagen().find((x) => x.leistung === l)!;
+    it('eine Freigabe gilt sofort im vorhandenen LV, in neuen LVs und nach Rückgängig', () => {
+      let p = setze(d.erzeugeLv(id), 'tv', { menge: '5', hand: ['menge'] });
+      p = d.gibVorlageFrei(id, 'dicht');
+      expect([pos(p, 'dicht').textGeprueft, pos(p, 'tv').textGeprueft, vorlage('dicht').geprueft, vorlage('tv').geprueft, p.veraltet]).toEqual([true, false, true, false, false]);
+      expect(pos(d.macheRueckgaengig(id), 'dicht').textGeprueft).toBe(true);
+      expect(pos(d.erzeugeLv(d.legeBeispielAn()), 'dicht').textGeprueft).toBe(true);
+    });
+    it('jede Vorlage hat einen eindeutigen Namen', () => { const n = d.langtextvorlagen().map((x) => x.name); expect(n).toContain('Pflaster wiederherstellen, ganze Fahrbahn'); expect(new Set(n).size).toBe(n.length); });
+    it('eine Vorlage gilt für alle Nennweiten und Tiefen, von Hand geänderte Texte bleiben ungeprüft', () => {
+      setze(d.erzeugeLv(id), 'tv', { kurztext: 'Eigener', hand: ['text'] });
+      d.aendereLangtextvorlage('rohr', vorlage('rohr').text, true); d.aendereLangtextvorlage('tv', vorlage('tv').text, true);
+      const p = d.projekt(id);
+      expect([pos(p, 'rohr|DN 300|Steinzeug').textGeprueft, pos(p, 'tv').textGeprueft]).toEqual([true, false]);
+      expect(() => d.gibVorlageFrei(id, 'tv')).toThrow('nicht mehr der Vorlage');
+    });
+    it('eigene Fassung wirkt nach Neuberechnung und verlangt neue Freigabe', () => {
+      d.erzeugeLv(id); d.gibVorlageFrei(id, 'dicht');
+      d.aendereLangtextvorlage('dicht', 'Prüfung nach Vorgabe.\r\nBoden: {boden}.\nEntfällt: {fahrbahnbreite}.', false);
+      expect(vorlage('dicht')).toMatchObject({ geprueft: false });
+      expect(d.projekt(id).veraltet).toBe(true);
+      expect(() => d.gibVorlageFrei(id, 'dicht')).toThrow('nicht mehr der Vorlage');
+      const p = d.erzeugeLv(id);
+      expect([p.veraltet, pos(p, 'dicht').textGeprueft, pos(p, 'dicht').langtext]).toEqual([false, false, 'Prüfung nach Vorgabe.\nBoden: teilweise.']);
+      d.aendereLangtextvorlage('dicht', '', false);
+      expect(vorlage('dicht').text).toBe(vorlage('dicht').vorgabe);
+    });
+    it('lehnt unbekannte Platzhalter ab und behält die alte Fassung', () => {
+      expect(() => d.aendereLangtextvorlage('dicht', 'x {Farbe}', true)).toThrow('Platzhalter „Farbe“');
+      expect(() => d.aendereLangtextvorlage('dicht', 'x {Nennweite', true)).toThrow('Klammer');
+      expect(vorlage('dicht')).toMatchObject({ geprueft: false, text: vorlage('dicht').vorgabe });
+    });
+  });
   it('jede Leistung hat eine Preisannahme', () => {
     const da = new Set(d.preisannahmen().map((x) => x.name.split(':')[1]));
     expect(r.leistungen.filter((l) => !da.has(l.id)).map((l) => l.id)).toEqual([]);

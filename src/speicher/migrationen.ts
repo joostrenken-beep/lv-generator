@@ -116,4 +116,8 @@ export const MIGRATIONEN: string[] = [
   -- Vom Nutzer geänderte oder freigegebene Regelwerte. wert NULL = Vorgabe gilt.
   CREATE TABLE regelwert (name TEXT PRIMARY KEY, wert TEXT, geprueft INTEGER NOT NULL DEFAULT 0);
   `,
+  `
+  -- Langtextvorlagen des Nutzers. text NULL = Vorgabe gilt. geprueft = freigegebener Wortlaut, gilt nur, solange die Vorlage genau so lautet.
+  CREATE TABLE langtextvorlage (leistung TEXT PRIMARY KEY, text TEXT, geprueft TEXT);
+  `,
 ];

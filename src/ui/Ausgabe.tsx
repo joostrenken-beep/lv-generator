@@ -5,13 +5,13 @@ import { dienst } from '../speicher/client.ts';
 import type { ProjektDetail } from '../speicher/projekt.ts';
 import { Langtext } from './Entwurf.tsx';
 import { anzahl, fehlertext, gibAus, useDaten } from './hilfen.ts';
-import { Eingabe } from './Projekt.tsx';
+import { Eingabe, type Setze } from './Projekt.tsx';
 import { Hinweis, Knopf } from './teile.tsx';
 
 type Speichere = (s: Partial<Stand>) => Promise<string | null>;
 interface Fertig { name: string; bytes: Uint8Array<ArrayBuffer>; typ: string; intern?: boolean; pruefung?: { art: 'gut' | 'warnung' | 'fehler'; text: string; punkte?: string[] } }
 
-export function Ausgabe({ d, speichere }: { d: ProjektDetail; speichere: Speichere }) {
+export function Ausgabe({ d, setze: fuehreAus, speichere }: { d: ProjektDetail; setze: Setze; speichere: Speichere }) {
   const lv = d.stand.lv, a = { ...ANGABEN_LEER, ...d.stand.ausgabe };
   const { wert: befunde, fehler: pruefFehler } = useDaten(() => dienst.pruefeAusgabe(d.id), [d]);
   const { wert: quellen } = useDaten(() => dienst.vorbemerkungen(), []);
@@ -61,7 +61,7 @@ export function Ausgabe({ d, speichere }: { d: ProjektDetail; speichere: Speiche
       <section className="karte"><h3>Prüfung der Ausschreibung</h3>
         {pruefFehler && <Hinweis art="fehler">{pruefFehler}</Hinweis>}
         {!befunde ? <p className="laden">Das LV wird geprüft …</p> : <>
-          {sperren.length > 0 && <Hinweis art="fehler"><p><b>Vor der Ausgabe zu klären</b></p><ul>{sperren.map((b) => <Punkt key={b.text} {...b} />)}</ul>{klaeren.some(({ p }) => p.neu && !p.textGeprueft) && <p>Langtexte neuer Positionen entstehen automatisch aus Vorlagen. Jeder neue Text braucht eine eigene Bestätigung. Ein bestätigter Preis genügt dafür nicht.</p>}</Hinweis>}
+          {sperren.length > 0 && <Hinweis art="fehler"><p><b>Vor der Ausgabe zu klären</b></p><ul>{sperren.map((b) => <Punkt key={b.text} {...b} />)}</ul>{klaeren.some(({ p }) => p.neu && !p.textGeprueft) && <p>Langtexte neuer Positionen entstehen automatisch aus Vorlagen. Jeder neue Text braucht eine eigene Bestätigung. Ein bestätigter Preis genügt dafür nicht.</p>}{klaeren.some(({ p }) => p.neu && !p.textGeprueft) && <p>Mit „Text und Vorlage sind geprüft“ gilt die Vorlage künftig in allen LVs als bestätigt. <a href="#/mehr">Vorlagen bearbeiten</a></p>}</Hinweis>}
           {warnungen.length > 0 && <Hinweis art="warnung"><p><b>Bitte ansehen</b></p><ul>{warnungen.map((b) => <Punkt key={b.text} {...b} />)}</ul></Hinweis>}
           {!befunde.length && <Hinweis art="gut">Keine Auffälligkeiten gefunden.</Hinweis>}</>}
         {klaeren.length > 0 && <details><summary className="auf">{anzahl(klaeren.length, 'Position', 'Positionen')} hier klären</summary>
@@ -70,7 +70,8 @@ export function Ausgabe({ d, speichere }: { d: ProjektDetail; speichere: Speiche
             <Langtext key={p.langtext} name="Langtext" wert={p.langtext} setze={(w) => mitHand(p, 'text', { langtext: w })} />
             <div className="paar"><Eingabe name="Menge" label="Menge" zahl wert={p.menge ?? ''} setze={(w) => mitHand(p, 'menge', { menge: w || null, hinweise: p.hinweise.filter((h) => !h.startsWith('Menge fehlt')) })} />
               <Eingabe name="Einheit" label="Einheit" wert={p.einheit} setze={(w) => mitHand(p, 'text', { einheit: w })} /></div>
-            {p.neu && !p.textGeprueft && <Knopf aktion={() => aendere({ ...p, textGeprueft: true })}>Text ist geprüft</Knopf>}</div></div>)}</details>}
+            {p.neu && !p.textGeprueft && <Knopf aktion={() => aendere({ ...p, textGeprueft: true })}>Text ist geprüft</Knopf>}
+            {p.neu && !p.textGeprueft && p.leistung !== null && !p.hand.includes('text') && <Knopf aktion={async () => { setFertig(null); setFehler(await fuehreAus(() => dienst.gibVorlageFrei(d.id, p.id)) ?? ''); }}>Text und Vorlage sind geprüft</Knopf>}</div></div>)}</details>}
         <a href={`#/projekt/${d.id}/lv`}>Positionen im LV ändern</a></section>
 
       <section className="karte"><h3>Ausschreibung ohne Preise</h3>
