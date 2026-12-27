@@ -141,7 +141,7 @@ test('jede Sperre einer Position lässt sich auf der Ausgabeseite klären', asyn
   const neu = page.locator('.klaeren').filter({ hasText: 'mehr als vier Zeichen' });
   await neu.getByLabel('Kurztext').fill('Eigene Leistung');
   await neu.getByLabel('Einheit').fill('St');
-  await page.getByText('Prüfung der Ausschreibung').click();
+  await neu.getByLabel('Einheit').press('Enter');
   await expect(page.getByText('mehr als vier Zeichen')).toHaveCount(0);
   await expect(page.getByText('Menge fehlt')).toHaveCount(0);
   for (let n = 23; n > 0; n--) {
