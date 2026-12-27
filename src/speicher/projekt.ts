@@ -3,7 +3,7 @@ import langtextText from '../../regeln/langtexte.yaml?raw';
 import leistungenText from '../../regeln/leistungen.yaml?raw';
 import mengenText from '../../regeln/mengen.yaml?raw';
 import preisText from '../../regeln/preisannahmen.yaml?raw';
-import { BEISPIEL_STAND } from '../beispiel/projekt.ts';
+import { BEISPIEL_KOMBI, BEISPIEL_STAND } from '../beispiel/projekt.ts';
 import type { Merkmale } from '../kern/katalog/einordnung.ts';
 import { type Auswahl, begruende, type Quelle, waehle } from '../kern/lv/auswahl.ts';
 import { type Bedarf, berechne, type Nachweis } from '../kern/lv/berechnung.ts';
@@ -28,6 +28,12 @@ export interface ProjektZeile { id: number; name: string; geaendertAm: string; h
 export interface ProjektDetail { id: number; name: string; stand: Stand; planName: string | null; rueckgaengig: boolean; veraltet: boolean }
 export interface Regelwert { name: string; text: string; einheit: string; vorgabe: string; wert: string; geprueft: boolean }
 export interface Langtextvorlage { leistung: string; titel: string; name: string; vorgabe: string; text: string; geprueft: boolean }
+
+/** Werte, die eine neue Fassung der App hinzugefügt hat, machen ein vorhandenes LV nicht veraltet. */
+function nurBekannte(neu: LvEntwurf['grundlage'], alt: LvEntwurf['grundlage']): LvEntwurf['grundlage'] {
+  const f = (n: Record<string, string>, a: Record<string, string>) => Object.fromEntries(Object.entries(n).filter(([k]) => k in a));
+  return { ...neu, werte: f(neu.werte, alt.werte), ...(neu.preisannahmen && alt.preisannahmen ? { preisannahmen: f(neu.preisannahmen, alt.preisannahmen) } : {}) };
+}
 
 /** Erweitert den Datendienst um neue Projekte: Antworten, Haltungen, Plan und LV-Entwurf. */
 export class ProjektDienst extends KatalogDienst {
@@ -152,7 +158,7 @@ export class ProjektDienst extends KatalogDienst {
       id, stand, name: this.db.selectValue('SELECT name FROM projekt WHERE id = ?', [id]) as string,
       planName: (this.db.selectValue('SELECT name FROM projekt_plan WHERE projekt_id = ?', [id]) as string | undefined) ?? null,
       rueckgaengig: Number(this.db.selectValue('SELECT count(*) FROM projekt_verlauf WHERE projekt_id = ?', [id])) > 0,
-      veraltet: stand.lv !== null && JSON.stringify(stand.lv.grundlage) !== JSON.stringify(this.grundlage(this.regelwerk(), stand)),
+      veraltet: stand.lv !== null && JSON.stringify(stand.lv.grundlage) !== JSON.stringify(nurBekannte(this.grundlage(this.regelwerk(), stand), stand.lv.grundlage)),
     };
   }
   legeProjektAn(name: string, vorlage: number | null = null): number {
@@ -160,7 +166,7 @@ export class ProjektDienst extends KatalogDienst {
     const v = vorlage === null ? undefined : this.db.selectValue('SELECT antworten FROM vorlage WHERE id = ?', [vorlage]) as string | undefined;
     return this.neuesProjekt(name.trim(), { ...STAND_LEER, antworten: v ? JSON.parse(v) as Antworten : {} });
   }
-  legeBeispielAn(): number { return this.neuesProjekt('Beispiel Kanalbau (erfunden)', BEISPIEL_STAND); }
+  legeBeispielAn(mitSanierung = false): number { return mitSanierung ? this.neuesProjekt('Beispiel Kanalbau und Sanierung (erfunden)', BEISPIEL_KOMBI) : this.neuesProjekt('Beispiel Kanalbau (erfunden)', BEISPIEL_STAND); }
   private neuesProjekt(name: string, s: Stand): number {
     const id = this.fuege('INSERT INTO projekt (name, stand, geaendert_am) VALUES (?, ?, ?)', [name, JSON.stringify(s), new Date().toISOString()]);
     this.geaendert();

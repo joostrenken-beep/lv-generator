@@ -4,7 +4,15 @@ import type { Antworten } from './fragen.ts';
 
 export type Kanalart = 'Schmutzwasser' | 'Regenwasser' | '';
 /** Zahlen als kanonischer Text (Punkt als Dezimalzeichen), leer = noch unbekannt. */
-export interface Haltung { id: string; kanal: Kanalart; von: string; bis: string; laenge: string; dn: string; werkstoff: string; tiefeAnfang: string; tiefeEnde: string; anschluesse: string }
+/** Reihenfolge wie in der Auswahl. Ohne Angabe gilt offene Bauweise. */
+export const VERFAHREN = ['Offene Bauweise', 'Schlauchliner', 'Reparatur'] as const;
+export type Verfahren = typeof VERFAHREN[number];
+export const PROFILE = ['Kreisprofil', 'Eiprofil', 'Maulprofil', 'Sonderprofil'] as const;
+/** Angaben nur für Haltungen, die saniert werden. Fehlen bei offener Bauweise und in älteren Ständen. */
+export interface Sanierungsangaben { verfahren?: Verfahren; profil?: string; schaden?: string; kurzliner?: string; manschetten?: string; roboter?: string; /** stillgelegte unter den Anschlüssen */ stillgelegt?: string }
+export const verfahrenVon = (h: Sanierungsangaben): Verfahren => h.verfahren ?? 'Offene Bauweise';
+export const verfahrenIn = (hs: Sanierungsangaben[]): Verfahren[] => { const v = VERFAHREN.filter((x) => hs.some((h) => verfahrenVon(h) === x)); return v.length ? v : ['Offene Bauweise']; };
+export interface Haltung extends Sanierungsangaben { id: string; kanal: Kanalart; von: string; bis: string; laenge: string; dn: string; werkstoff: string; tiefeAnfang: string; tiefeEnde: string; anschluesse: string }
 export const HALTUNG_LEER: Omit<Haltung, 'id'> = { kanal: '', von: '', bis: '', laenge: '', dn: '', werkstoff: '', tiefeAnfang: '', tiefeEnde: '', anschluesse: '' };
 
 export interface Punkt { x: number; y: number }

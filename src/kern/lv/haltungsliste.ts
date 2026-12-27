@@ -2,13 +2,15 @@ import { unzipSync } from 'fflate';
 import { elemente, kind, kinder, leseXml, rohtext } from '../gaeb/xmlbaum.ts';
 import { ImportFehler } from '../typen.ts';
 import { pruefeZahl, type Spalte } from './eingabe.ts';
-import { type Haltung, HALTUNG_LEER, type Kanalart } from './stand.ts';
+import { type Haltung, HALTUNG_LEER, type Kanalart, PROFILE, type Verfahren } from './stand.ts';
 
 /** Erkannte Überschriften, verglichen ohne Leerzeichen, Punkte und Einheiten in Klammern. */
 const NAMEN: Record<Spalte, string[]> = {
   kanal: ['kanalart', 'system', 'entwässerungsart', 'art'], von: ['von', 'schachtvon', 'schachtoben', 'anfangsschacht', 'vonschacht'], bis: ['bis', 'schachtbis', 'schachtunten', 'endschacht', 'bisschacht'],
   laenge: ['länge', 'laenge', 'haltungslänge'], dn: ['dn', 'nennweite', 'durchmesser'], werkstoff: ['werkstoff', 'material', 'rohrmaterial'],
   tiefeAnfang: ['tiefeanfang', 'tiefevon', 'tiefeoben', 'tiefe1'], tiefeEnde: ['tiefeende', 'tiefebis', 'tiefeunten', 'tiefe2'], anschluesse: ['anschlüsse', 'anschluesse', 'hausanschlüsse', 'anzahlanschlüsse'],
+  verfahren: ['verfahren', 'sanierungsverfahren', 'bauweise'], profil: ['profil', 'profilart', 'rohrprofil'], schaden: ['schaden', 'schadensbild', 'schäden'], stillgelegt: ['stillgelegt', 'davonstillgelegt', 'stillgelegteanschlüsse'],
+  kurzliner: ['kurzliner', 'anzahlkurzliner'], manschetten: ['manschetten', 'innenmanschetten', 'anzahlmanschetten'], roboter: ['roboter', 'roboterstellen', 'reparaturroboter'],
 };
 const PFLICHT: Spalte[] = ['von', 'bis', 'laenge'];
 
@@ -66,6 +68,8 @@ function leseXlsx(bytes: Uint8Array): string[][] {
 
 const schluessel = (s: string) => s.toLowerCase().replace(/[([].*?[)\]]/g, '').replace(/[\s._\-:]/g, '').replace(/(?:inm|inmm)$/, '');
 const KANAL: [RegExp, Kanalart][] = [[/^(schmutz|sw|s$)/i, 'Schmutzwasser'], [/^(regen|rw|r$|niederschlag)/i, 'Regenwasser']];
+// Reihenfolge zählt: „Kurzliner“ ist eine Reparatur.
+const VERFAHREN_WORTE: [RegExp, Verfahren][] = [[/reparatur|kurzliner|manschette|roboter|partiell/i, 'Reparatur'], [/liner|lining|schlauch/i, 'Schlauchliner'], [/offen|neubau|erneuerung/i, 'Offene Bauweise']];
 
 /** Alles oder nichts: Bei Fehlern wird nichts übernommen, jede Zeile wird genannt. */
 export function leseHaltungsliste(bytes: Uint8Array): Omit<Haltung, 'id'>[] {
@@ -77,12 +81,20 @@ export function leseHaltungsliste(bytes: Uint8Array): Omit<Haltung, 'id'>[] {
   const spalten = finde(tabelle[kopf]!), fehler: string[] = [], aus: Omit<Haltung, 'id'>[] = [];
   tabelle.forEach((z, i) => {
     if (i <= kopf || z.every((x) => !x.trim())) return;
-    const h = { ...HALTUNG_LEER }, feld = (s: Spalte) => (z[spalten.get(s) ?? -1] ?? '').trim();
+    const h: Omit<Haltung, 'id'> = { ...HALTUNG_LEER }, feld = (s: Spalte) => (z[spalten.get(s) ?? -1] ?? '').trim();
     // Summenzeile am Ende
     if (!feld('von') && !feld('bis')) return;
     h.von = feld('von'); h.bis = feld('bis'); h.werkstoff = feld('werkstoff');
     const k = feld('kanal');
     if (k) { h.kanal = KANAL.find(([m]) => m.test(k))?.[1] ?? ''; if (!h.kanal) fehler.push(`Zeile ${i + 1}: Kanalart „${k}“ ist unbekannt.`); }
+    const v = feld('verfahren'), pr = feld('profil');
+    if (v) { const e = VERFAHREN_WORTE.find(([m]) => m.test(v))?.[1]; if (!e) fehler.push(`Zeile ${i + 1}: Verfahren „${v}“ ist unbekannt. Möglich sind Offene Bauweise, Schlauchliner und Reparatur.`); else if (e !== 'Offene Bauweise') h.verfahren = e; }
+    if (pr) { const e = PROFILE.find((x) => pr.toLowerCase().startsWith(x.replace('profil', '').toLowerCase())); if (!e) fehler.push(`Zeile ${i + 1}: Profil „${pr}“ ist unbekannt. Möglich sind Kreis, Ei, Maul und Sonderprofil.`); else h.profil = e; }
+    if (feld('schaden')) h.schaden = feld('schaden');
+    for (const s of ['stillgelegt', 'kurzliner', 'manschetten', 'roboter'] as const) {
+      const e = pruefeZahl(s, feld(s));
+      if ('fehler' in e) fehler.push(`Zeile ${i + 1}, ${tabelle[kopf]![spalten.get(s)!]}: ${e.fehler}.`); else if (e.wert) h[s] = e.wert;
+    }
     for (const s of ['laenge', 'dn', 'tiefeAnfang', 'tiefeEnde', 'anschluesse'] as const) {
       const e = pruefeZahl(s, s === 'dn' ? feld(s).replace(/^DN\s*/i, '') : feld(s));
       if ('fehler' in e) fehler.push(`Zeile ${i + 1}, ${tabelle[kopf]![spalten.get(s)!]}: ${e.fehler}.`); else h[s] = e.wert;

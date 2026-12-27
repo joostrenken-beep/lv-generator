@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { strToU8, zipSync } from 'fflate';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BEISPIEL_PROJEKTE, type BLv, gaebXml } from '../../src/beispiel/generator.ts';
-import { BEISPIEL_STAND } from '../../src/beispiel/projekt.ts';
+import { BEISPIEL_LV, BEISPIEL_PROJEKTE, type BLv, gaebXml } from '../../src/beispiel/generator.ts';
+import { BEISPIEL_KOMBI, BEISPIEL_STAND } from '../../src/beispiel/projekt.ts';
 import { leseRegeln } from '../../src/kern/katalog/regeln.ts';
+import { waehle } from '../../src/kern/lv/auswahl.ts';
 import { berechne, tiefenstufeVon } from '../../src/kern/lv/berechnung.ts';
 import { leseFormel, mitWerten, rechne } from '../../src/kern/lv/formel.ts';
-import { type Antworten, passendeFragen } from '../../src/kern/lv/fragen.ts';
+import { type Antworten, mitVerfahren, passendeFragen } from '../../src/kern/lv/fragen.ts';
 import { leseHaltungsliste } from '../../src/kern/lv/haltungsliste.ts';
 import { leseLangtexte } from '../../src/kern/lv/langtext.ts';
 import { planAlsHaltungen, setzeAnschluss, setzeSchacht, streckenlaenge } from '../../src/kern/lv/plan.ts';
@@ -128,7 +129,73 @@ describe('Mengen, von Hand nachgerechnet', () => {
   it('Tiefenstufen an den Grenzen', () => expect(['1.75', '1.76', '5', '5.01'].map((t) => tiefenstufeVon(new Dez(t), r.tiefenstufen))).toEqual(['bis 1,75 m', 'über 1,75 bis 3,50 m', 'über 3,50 bis 5,00 m', 'über 5,00 m']));
 });
 
+describe('Sanierung', () => {
+  const k = (a: Antworten = {}, hs = BEISPIEL_KOMBI.haltungen) => berechne(r, { ...BEISPIEL_KOMBI.antworten, ...a }, hs);
+  const m = (id: string, los = 'Los Sanierung|') => k().bedarf.find((x) => x.id === los + id)?.menge?.toString() ?? null;
+  it.each([
+    // Haltungen S3 bis S5: 62 + 48,5; S5 bis S6: 35; S6 bis S7: 54
+    ['liner|DN 300', '110.5'], ['liner|DN 600|Eiprofil', '35'], ['san_reinigen|DN 250', '54'], ['san_tv', '199.5'], ['san_dicht', '199.5'],
+    // Anschlüsse 6 − 1 stillgelegt + 4 + 0
+    ['liner_oeffnen', '9'], ['liner_hut', '9'], ['liner_verpressen', null],
+    ['liner_ende|DN 300', '4'], ['liner_statik', '3'], ['san_probe', '3'],
+    ['rep_kurzliner|DN 300', '1'], ['rep_kurzliner|DN 250', '3'], ['rep_manschette|DN 250', '2'], ['rep_roboter|DN 250', null],
+    // ⌈199,5 / 40⌉ Tage; 3 × π × 1,00 × 2,50
+    ['san_vorflut', '5'], ['sch_beschichten', '23.56'], ['sch_dicht', '3'], ['sch_gerinne', null], ['san_einragend', '2'], ['san_wurzeln', '12'], ['san_ablagerung', null],
+  ])('%s = %s', (id, e) => expect(m(id)).toBe(e));
+  it('offene Bauweise zählt nur ihre eigenen Haltungen, Schächte und Anschlüsse', () => {
+    const o = 'Los Offene Bauweise|';
+    expect(['rohr|DN 250|Steinzeug', 'abdeckung', 'an_kanal', 'verdichtung', 'verkehr'].map((x) => m(x, o))).toEqual(['85.5', '3', '5', '2', '3']);
+    const allein = berechne(r, BEISPIEL_KOMBI.antworten, BEISPIEL_KOMBI.haltungen.slice(0, 2)).bedarf;
+    for (const x of allein.filter((y) => y.leistung.fuer.length === 1)) expect(m(x.id, o), x.id).toBe(x.menge!.toString());
+  });
+  it('ohne eigenes Los: gemeinsame Leistungen nur einmal, Bauzeit aus beiden Teilen', () => {
+    const e = k({ lose_sanierung: 'nein' });
+    expect(e.bedarf.every((x) => x.los === '')).toBe(true);
+    expect(new Set(e.bedarf.map((x) => x.id)).size).toBe(e.bedarf.length);
+    expect(e.bedarf.filter((x) => x.leistung.id === 'be')).toHaveLength(1);
+    // (85,5 / 8 + 199,5 / 40) / 5 = 3,135 → 4 Wochen, davon offene Bauweise 85,5 / 8 / 5 = 2,14 → 3
+    expect(['verkehr', 'zufahrt', 'abfluss'].map((i) => e.bedarf.find((x) => x.id === i)!.menge!.toString())).toEqual(['4', '3', '3']);
+    expect(e.offen.map((o) => o.text).join()).toContain('Davon offene Bauweise: 3 Wochen.');
+  });
+  it('reine Sanierung: keine Leistungen und keine Fragen der offenen Bauweise', () => {
+    const hs = BEISPIEL_KOMBI.haltungen.slice(2), e = berechne(r, {}, hs);
+    expect(e.bedarf.filter((x) => !x.leistung.fuer.includes('Schlauchliner') && !x.leistung.fuer.includes('Reparatur'))).toEqual([]);
+    expect(e.offen.map((o) => o.text).join()).not.toMatch(/Aushub|Graben|Verbau|Schächte der Haltungsliste/);
+    const f = (h: Haltung[]) => new Set(passendeFragen(r, mitVerfahren({}, h)).map((x) => x.abschnitt));
+    expect([...f(hs)]).toEqual(['Allgemein', 'Verkehr und Baustelle', 'Sanierung vorbereiten', 'Schlauchliner', 'Schachtsanierung und Prüfung']);
+    expect([...f(BEISPIEL_STAND.haltungen)]).toEqual(['Allgemein', 'Verkehr und Baustelle', 'Kanal', 'Boden und Grundwasser', 'Anschlüsse', 'Schächte und Oberfläche']);
+    expect(f(hs.slice(3))).not.toContain('Schlauchliner');
+  });
+  it('vier Lose aus Kanalart und Bauweise, einmalige Leistungen nur einmal', () => {
+    const e = k({ system: 'beide', lose: 'ja' }, BEISPIEL_KOMBI.haltungen.map((x, i) => (i % 2 ? { ...x, kanal: 'Regenwasser' as const } : x)));
+    expect([...new Set(e.bedarf.map((x) => x.los))]).toEqual(['Los Schmutzwasser, Offene Bauweise', 'Los Schmutzwasser, Sanierung', 'Los Regenwasser, Offene Bauweise', 'Los Regenwasser, Sanierung']);
+    for (const i of ['suchgraben', 'san_wurzeln', 'sch_dicht']) expect(e.bedarf.filter((x) => x.leistung.id === i), i).toHaveLength(1);
+  });
+  it('fehlende Angaben werden gemeldet', () => {
+    const [liner, rep] = [BEISPIEL_KOMBI.haltungen[2]!, BEISPIEL_KOMBI.haltungen[5]!];
+    const e = berechne(r, {}, [{ ...liner, anschluesse: '' }, { ...rep, kurzliner: '', manschetten: '' }]);
+    expect(e.bedarf.find((x) => x.id === 'liner_oeffnen')).toMatchObject({ menge: null, fehlt: ['Haltung S3 bis S4 (Längsrisse): Anzahl der Anschlüsse'] });
+    expect(e.offen.some((o) => o.text.includes('S6 bis S7: Als Verfahren ist Reparatur gewählt'))).toBe(true);
+    expect(e.offen.map((o) => o.text)).toContain('Welches Linersystem ist vorgesehen?');
+  });
+  it('Quellposition: Linerart, Wanddicke und Profil dürfen nicht widersprechen', () => {
+    const b1 = k({ liner_statik: 'Vorgabe im LV', liner_wanddicke: '6' }).bedarf.filter((x) => x.leistung.id === 'liner');
+    expect(b1[1]!.merkmale).toEqual({ Nennweite: 'DN 600', Profil: 'Eiprofil', Linerart: 'GFK-Schlauchliner UV', Wanddicke: '6 mm' });
+    const q = (id: number, merkmale: Record<string, string>) => ({ id, name: `Schlauchliner ${id} einbauen`, einheit: 'm', merkmale, preisstand: '', hatPreis: true });
+    const quellen = [q(1, { Nennweite: 'DN 300', Linerart: 'Nadelfilzliner warmhärtend' }), q(2, { Nennweite: 'DN 300', Profil: 'Eiprofil' }), q(3, { Nennweite: 'DN 300', Wanddicke: '4 mm' }), q(4, { Nennweite: 'DN 300', Wanddicke: '6,0 mm' }), q(5, { Nennweite: 'DN 600/900', Profil: 'Eiprofil' }), q(6, { Nennweite: 'DN 600' })];
+    expect(b1.map((x) => waehle(x, quellen).gewaehlt?.id)).toEqual([4, 5]);
+    expect(waehle(b1[0]!, quellen.slice(0, 3)).gewaehlt).toBeNull();
+    // „keine Vorgabe“ schränkt die Auswahl nicht ein
+    expect(k({ liner_art: 'keine Vorgabe' }).bedarf.find((x) => x.leistung.id === 'liner')!.merkmale).not.toHaveProperty('Linerart');
+  });
+});
+
 describe('Haltungsliste', () => {
+  it('liest Verfahren, Profil und Stückzahlen', () => {
+    const l = leseHaltungsliste(b('Von;Bis;Länge;Verfahren;Profil;Schadensbild;Kurzliner;Davon stillgelegt\nA;B;10;Schlauchlining;Ei;Risse;0;1\nB;C;10;Kurzliner;Kreis;;2;\nC;D;10;offene Bauweise;;;;\nD;E;10;;;;;'));
+    expect(l.map((x) => [x.verfahren, x.profil, x.schaden, x.kurzliner, x.stillgelegt])).toEqual([['Schlauchliner', 'Eiprofil', 'Risse', '0', '1'], ['Reparatur', 'Kreisprofil', undefined, '2', undefined], [undefined, undefined, undefined, undefined, undefined], [undefined, undefined, undefined, undefined, undefined]]);
+    expect(() => leseHaltungsliste(b('Von;Bis;Länge;Verfahren\nA;B;10;Berstlining XY\nA;B;10;Zauber'))).toThrow('Zauber');
+  });
   const zeile = { von: 'S1', bis: 'S2', laenge: '45.5', dn: '250' };
   it('liest CSV in UTF-8 und Windows-Kodierung', () => {
     const t = 'Kanalart;Von;Bis;Länge (m);DN;Tiefe Anfang;Anschlüsse\r\nSW;S1;S2;45,50;DN 250;2,4;3\r\n;;;;;;\r\nSumme;;;45,50;;;\r\n';
@@ -284,6 +351,21 @@ describe('LV-Entwurf', () => {
       expect(() => d.aendereLangtextvorlage('dicht', 'x {Nennweite', true)).toThrow('Klammer');
       expect(vorlage('dicht')).toMatchObject({ geprueft: false, text: vorlage('dicht').vorgabe });
     });
+  });
+  it('kombiniertes LV übernimmt Sanierungspositionen aus einem Quell-LV', async () => {
+    await lade(BEISPIEL_LV);
+    const p = d.erzeugeLv(d.legeBeispielAn(true)), los = 'Los Sanierung|';
+    expect(['san_reinigen|DN 300', 'liner|DN 300', 'liner_oeffnen'].map((i) => pos(p, los + i).kurztext)).toEqual(['Kanal reinigen DN 300', 'Schlauchliner DN 300 einbauen', 'Anschluss öffnen DN 150']);
+    const ei = pos(p, `${los}liner|DN 600|Eiprofil`);
+    expect([ei.neu, ei.kurztext, ei.preisgrund.includes('nur nach der Breite')]).toEqual([true, 'Schlauchliner liefern und einbauen, DN 600, Eiprofil, GFK-Schlauchliner UV', true]);
+    expect(p.stand.lv!.titel.flatMap((t) => t.positionen).every((x) => x.langtext && x.ep && x.menge)).toBe(true);
+  });
+  it('neue Regelwerte einer späteren Fassung machen ein vorhandenes LV nicht veraltet', () => {
+    const p = d.erzeugeLv(id), g = structuredClone(p.stand.lv!.grundlage);
+    delete g.werte.sanierleistung; delete g.preisannahmen!['preis:san_doku'];
+    expect(d.speichereStand(id, { lv: { ...p.stand.lv!, grundlage: g } }).veraltet).toBe(false);
+    d.aendereRegelwert('tagesleistung', '9', false);
+    expect(d.projekt(id).veraltet).toBe(true);
   });
   it('jede Leistung hat eine Preisannahme', () => {
     const da = new Set(d.preisannahmen().map((x) => x.name.split(':')[1]));

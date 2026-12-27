@@ -163,13 +163,13 @@ test('Vorlage freigeben und eigene Fassung schreiben', async ({ page }) => {
   await expect(page.locator('.klaeren')).toHaveCount(21);
 
   await page.getByRole('link', { name: 'Vorlagen bearbeiten' }).click();
-  await expect(page.getByText('38 von 39 Vorlagen fachlich zu prüfen')).toBeVisible();
+  await expect(page.getByText('64 von 65 Vorlagen fachlich zu prüfen')).toBeVisible();
   await page.getByText('Vorlagen ansehen und ändern').click();
-  const v = page.locator('.vorlage').filter({ hasText: 'Optische Inspektion' });
+  const v = page.locator('.vorlage').filter({ hasText: 'Optische Inspektion des Kanals' });
   await v.locator('summary').click();
   await v.getByRole('textbox').fill('Eigene Fassung für die Inspektion.');
   await v.getByLabel('Fachlich geprüft').click();
-  await expect(page.getByText('37 von 39 Vorlagen')).toBeVisible();
+  await expect(page.getByText('63 von 65 Vorlagen')).toBeVisible();
   await expect(v.getByText('eigene Fassung', { exact: true })).toBeVisible();
   if (BILDER) await page.screenshot({ path: `${BILDER}/vorlagen.png` });
   await page.setViewportSize({ width: 320, height: 640 });

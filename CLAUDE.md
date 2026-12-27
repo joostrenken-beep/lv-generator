@@ -55,6 +55,9 @@ Oberfläche, Ausgaben, Fehlermeldungen und Bezeichner im Code sind deutsch. Zahl
   Unbekannte Werte ergeben eine leere Menge, nie 0. Zwischengrößen auf 3, Teilmengen auf 2 Stellen gerundet, damit der
   angezeigte Rechenweg aufgeht. Zahlen in `mengen.yaml` sind Annahmen; der Nutzer ändert und bestätigt sie in der App.
   Der Arbeitsstand eines Projekts ist ein JSON-Dokument (`stand.ts`), der Verlauf speichert ganze Stände für „Rückgängig“.
+  Sanierung: Das Verfahren steht je Haltung (`verfahren`; fehlt es, gilt offene Bauweise). `fuer` in `leistungen.yaml` bestimmt, für welche
+  Verfahren eine Leistung gilt; Mengen, Summen und geschätzte Bauzeit rechnen nur mit diesen Haltungen. Fragen und Abschnitte hängen über
+  `wenn: {verfahren: …}` bzw. `kombiniert` an der Haltungsliste (`mitVerfahren`). Lose = Kanalart × Bauweise.
   Neuberechnung erhält Handänderungen (`hand`), eigene und gelöschte Positionen.
 - `src/kern/ausgabe/` `modell.ts` (`AusschreibungsLv`: Datenstand ohne Preis, Bieter, Herkunft, interne Markierung), `x83.ts`, `word.ts`,
   `pdf.ts` bekommen nur dieses Modell; `excel.ts` ist die einzige Ausgabe mit Preisen und auf jedem Blatt als „intern, vertraulich“
@@ -79,5 +82,5 @@ Annahmen beim Lesen: Bedeutung von `ALNGroupNo`/`ALNSerNo` (Grund-/Alternativpos
 ## Etappen
 
 1. Grundgerüst und GAEB-Import (umgesetzt, Abnahme offen) · 2. Datenbank, Suche, Preise (umgesetzt, Abnahme offen) · 3. Dialog, Plan und LV offene Bauweise (umgesetzt mit Annahmen, Abnahme offen) ·
-4. Export (umgesetzt, Abnahme offen) · 5. Sanierung · 6. PDF-Import (vorgezogen, umgesetzt, Abnahme offen) · 7. Copilot-Brücke, Prüfbericht, Anleitung.
+4. Export (umgesetzt, Abnahme offen) · 5. Sanierung (umgesetzt mit Annahmen, Abnahme offen) · 6. PDF-Import (vorgezogen, umgesetzt, Abnahme offen) · 7. Copilot-Brücke, Prüfbericht, Anleitung.
 Nach jeder Etappe Tests zeigen und auf Freigabe warten.

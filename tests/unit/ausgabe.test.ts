@@ -64,6 +64,16 @@ describe('X83', () => {
     expect(dok.meldungen.filter((m) => m.schwere !== 'hinweis')).toEqual([]);
     expect(e.schema.status).toBe('kein-schema');
   });
+  it('kombiniertes LV: Lose, Texte und Mengen kommen unverändert an, interne Angaben nicht', async () => {
+    const { ausgabe } = d.projekt(id).stand;
+    id = d.legeBeispielAn(true); d.erzeugeLv(id); d.speichereStand(id, { ausgabe }); alleGeprueft();
+    expect(sperren()).toEqual([]);
+    const e = d.x83(id), dok = importiereGaeb('x.X83', e.bytes), ps = [...flach(dok.gliederung)].map((x) => x.position), s = d.projekt(id).stand;
+    expect(dok.gliederung.map((g) => [g.bezeichnung, g.istLos])).toEqual([['Los Offene Bauweise', true], ['Los Sanierung', true]]);
+    expect(ps.map((p) => [p.kurztext, p.langtext, p.menge!.toString()])).toEqual(alle(s).map((p) => [p.kurztext, nummeriereFelder(bereinige(p.langtext)), new Dez(p.menge!).toString()]));
+    const lv = baueAusschreibung('K', s, '2026-01-02'), texte = [strFromU8(e.bytes), entpackt(await schreibeWord(lv)), (await pdfText(await schreibePdf(lv))).text];
+    for (const t of texte) { expect(t).toContain('Hutprofil'); expect(t).not.toMatch(/Längsrisse|Undichte Muffen|Gilt für die ganze Maßnahme|angenommen/); }
+  });
   it.each([
     'Rohr liefern.\nFabrikat: [Bieterangabe a]\nEnde', 'Ohne Satzende\n[Bieterangabe a]', '[Bieterangabe a]', 'A [Bieterangabe a] und [Bieterangabe b] C.',
     'x\n\n[Bieterangabe a]\n\nNeuer Absatz', '[Bieterangabe a]\n[Bieterangabe b]', 'Größer < 5 & "x"\n\nZeile',
@@ -100,6 +110,10 @@ describe('X83', () => {
     alleGeprueft();
     const ok = { status: 'gueltig', fehler: [] };
     expect(d.x83(id).schema).toMatchObject(ok);
+    const beispiel = id, { ausgabe } = d.projekt(id).stand;
+    id = d.legeBeispielAn(true); d.erzeugeLv(id); d.speichereStand(id, { ausgabe }); alleGeprueft();
+    expect(d.x83(id).schema).toMatchObject(ok);
+    id = beispiel;
     const { lv } = d.projekt(id).stand, felder = 'A [Bieterangabe a] und [Bieterangabe b] C.\n\n[Bieterangabe z]';
     aendere((_, i) => ({ langtext: i % 3 ? felder : '', menge: '99999999.999', einheit: 'psch' }));
     d.speichereStand(id, { lv: { ...d.projekt(id).stand.lv!, titel: [...d.projekt(id).stand.lv!.titel.map((t) => ({ ...t, los: 'Los 1' })), ...lv!.titel.map((t) => ({ ...t, id: `z${t.id}`, los: 'Los 2' })), { id: 'leer', los: 'Los 2', name: 'Leer', positionen: [] }] }, ausgabe: { nummer: 'N'.repeat(20), auftraggeber: 'Wort '.repeat(30), strasse: 's'.repeat(40), plz: '1'.repeat(20), sitz: 'o'.repeat(40), vorbemerkungen: VORBEMERKUNG, ust: '19' }, antworten: { ...d.projekt(id).stand.antworten, ort: 'q'.repeat(90) } });

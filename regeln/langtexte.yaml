@@ -1,6 +1,6 @@
 # Langtexte für automatisch erstellte Positionen, zu denen kein Quell-LV einen Text liefert.
 # ACHTUNG: Eigene Formulierungen des Programmierers, keine Standardtexte. Bitte fachlich prüfen und anpassen.
-# Schlüssel = id aus leistungen.yaml. {Name} setzt ein Merkmal (Nennweite, Werkstoff, Verbauart, Tiefenstufe)
+# Schlüssel = id aus leistungen.yaml. {Name} setzt ein Merkmal (Nennweite, Werkstoff, Verbauart, Tiefenstufe, Profil, Linerart)
 # oder eine Antwort (id aus fragen.yaml) ein. Fehlt der Wert, entfällt die ganze Zeile.
 # [Bieterangabe 1] ist ein Feld, das der Bieter ausfüllt. Normen und Regelwerke hier erst nach Prüfung eintragen.
 status: Vorschlag, fachlich zu prüfen
@@ -173,3 +173,126 @@ texte:
     Zulage zur Bodenabfuhr für belasteten Boden.
     Boden getrennt ausheben, zwischenlagern, vor Niederschlag schützen, beproben, abfahren und entsorgen.
     Entsorgung erst nach Freigabe durch den Auftraggeber. Entsorgungs- und Wiegenachweise übergeben.
+  san_vorflut: |
+    Abfluss der zu sanierenden Haltungen und der Anschlüsse während der Sanierung aufrechterhalten.
+    Benötigte Absperrungen, Pumpen und Leitungen einbauen, betreiben, überwachen und wieder ausbauen.
+    Zu begrenzen: {anwohnerschutz}.
+    Rückstau in angeschlossene Grundstücke vermeiden.
+  san_zugang: |
+    Zulage für Arbeiten an Schächten, die mit Fahrzeugen nicht erreichbar sind.
+    Eingeschlossen sind Geräteaufstellung in größerer Entfernung, längere Schlauch- und Kabelwege sowie Handtransport.
+    Benutzte Flächen in den vorgefundenen Zustand versetzen. Abgerechnet wird je betroffenem Schacht.
+  san_zeit: |
+    Zulage für die Ausführung der Sanierungsarbeiten außerhalb der üblichen Arbeitszeit.
+    Vorgesehene Arbeitszeit: {arbeitszeit}.
+    Zu begrenzen: {anwohnerschutz}.
+    Erforderliche Genehmigungen rechtzeitig beantragen.
+  san_reinigen: |
+    Kanal vor der Sanierung reinigen, so dass Zustand und Einbau nicht beeinträchtigt werden.
+    Nennweite: {Nennweite}.
+    Gelöste Stoffe am Schacht entnehmen, abfahren und entsorgen.
+    Feste Ablagerungen, Wurzeln und einragende Anschlüsse sind nicht enthalten.
+  san_tv_vor: |
+    Gereinigten Kanal unmittelbar vor der Sanierung mit der Kamera untersuchen und aufzeichnen.
+    Lage der Schäden und aller Anschlüsse einmessen.
+    Abweichungen von den Unterlagen dem Auftraggeber vor Beginn der Sanierung mitteilen.
+  san_einragend: |
+    In den Kanal einragenden Anschluss bündig zur Rohrwand zurückfräsen.
+    Altrohr und Anschlussleitung nicht beschädigen. Fräsgut entnehmen und entsorgen.
+    Abgerechnet wird je Anschluss.
+  san_wurzeln: |
+    Wurzeleinwuchs im Kanal vollständig entfernen, ohne das Altrohr zu beschädigen.
+    Gelöste Wurzeln am Schacht entnehmen und entsorgen.
+    Abgerechnet wird die Länge der betroffenen Kanalstrecke.
+  san_ablagerung: |
+    Feste Ablagerungen, die sich durch Reinigen nicht lösen, mechanisch entfernen.
+    Altrohr nicht beschädigen. Gelöstes Material am Schacht entnehmen und entsorgen.
+    Abgerechnet wird die Länge der betroffenen Kanalstrecke.
+  san_kalibrieren: |
+    Lichte Weite des Altkanals vor dem Linereinbau über die ganze Haltung prüfen.
+    Nennweite: {Nennweite}.
+    Messwerte aufzeichnen, dem Auftraggeber übergeben und der Bestellung des Liners zugrunde legen.
+  rep_kurzliner: |
+    Kurzliner zur örtlichen Reparatur des Kanals liefern und einbauen.
+    Nennweite: {Nennweite}.
+    Untergrund vorbereiten, Kurzliner lagegenau setzen, vollflächig anpressen und aushärten.
+    Übergänge zum Altrohr dicht und ohne Abflusshindernis ausbilden.
+    Angebotenes System: [Bieterangabe 1]
+  rep_manschette: |
+    Innenmanschette zur örtlichen Abdichtung des Kanals liefern und einbauen.
+    Nennweite: {Nennweite}.
+    Untergrund vorbereiten, Manschette lagegenau setzen, verspannen und gegen Lösen sichern.
+    Angebotenes System: [Bieterangabe 1]
+  rep_roboter: |
+    Örtliche Schadstelle im Kanal mit ferngesteuertem Roboter instand setzen.
+    Nennweite: {Nennweite}.
+    Schadstelle ausfräsen, reinigen, mit geeignetem Werkstoff füllen und bündig zur Rohrwand abziehen.
+    Angebotener Werkstoff: [Bieterangabe 1]
+  liner_statik: |
+    Statischen Nachweis für den Schlauchliner einer Haltung erstellen und vor der Bestellung vorlegen.
+    Altrohrzustand: {altrohrzustand}.
+    Grundwasser über der Kanalsohle: {liner_grundwasser}.
+    Größte Höhe des Grundwassers über der Sohle: {liner_grundwasser_hoehe} m.
+    Der Nachweis muss die erforderliche Wanddicke des ausgehärteten Liners angeben.
+  liner: |
+    Schlauchliner für die grabenlose Sanierung des Kanals liefern, einbauen und aushärten.
+    Nennweite: {Nennweite}.
+    Profil: {Profil}.
+    Linersystem: {Linerart}.
+    Altrohrzustand: {altrohrzustand}.
+    Geforderte Wanddicke des ausgehärteten Liners: mindestens {liner_wanddicke} mm.
+    Zu begrenzen: {anwohnerschutz}.
+    Der Liner muss dicht, beständig gegen Abwasser und ohne Falten eingebaut sein, die den Abfluss behindern.
+    Einbau und Aushärtung aufzeichnen und die Aufzeichnungen dem Auftraggeber übergeben.
+    Angebotenes System: [Bieterangabe 1]
+    Angebotene Wanddicke in mm: [Bieterangabe 2]
+  liner_ende: |
+    Schlauchliner im Schacht abschneiden und dauerhaft dicht an die Schachtwand anbinden.
+    Nennweite: {Nennweite}.
+    Übergang zum Gerinne ohne Abflusshindernis herstellen.
+    Abgerechnet wird je Linerende.
+  liner_oeffnen: |
+    Vom Schlauchliner verschlossenen Anschluss vom Kanal aus öffnen.
+    Lage nach der Einmessung vor dem Linereinbau bestimmen. Öffnung dem Anschlussquerschnitt anpassen und Ränder glätten.
+    Stillgelegte Anschlüsse bleiben verschlossen.
+  liner_hut: |
+    Geöffneten Anschluss mit einem Hutprofil dicht an den Schlauchliner anbinden.
+    Untergrund vorbereiten, Hutprofil lagegenau setzen, anpressen und aushärten.
+    Angebotenes System: [Bieterangabe 1]
+  liner_verpressen: |
+    Geöffneten Anschluss mit ferngesteuertem Roboter dicht an den Schlauchliner anbinden.
+    Fehlstellen zwischen Liner, Altrohr und Anschluss verfüllen und bündig abziehen.
+    Angebotener Werkstoff: [Bieterangabe 1]
+  sch_dicht: |
+    Undichte Stellen eines Schachtes dauerhaft abdichten.
+    Schacht reinigen, schadhafte Fugen und Risse freilegen, eindringendes Wasser stoppen und Fehlstellen schließen.
+    Abgerechnet wird je Schacht.
+  sch_beschichten: |
+    Schachtwand reinigen, lose Teile entfernen, Fehlstellen ausgleichen und Wand beschichten.
+    Schachtdurchmesser: {schacht_san_dn} mm.
+    Mittlere Schachttiefe: {schacht_san_tiefe} m.
+    Die Beschichtung muss dicht und gegen Abwasser beständig sein.
+    Angebotenes System: [Bieterangabe 1]
+  sch_steig: |
+    Vorhandene Steighilfen eines Schachtes ausbauen und entsorgen.
+    Neue, korrosionsbeständige Steighilfen liefern und tragfähig einbauen. Fehlstellen in der Wand schließen.
+    Abgerechnet wird je Schacht.
+  sch_gerinne: |
+    Schadhaftes Gerinne und Auftritt eines Schachtes ausbauen und neu herstellen.
+    Anschlüsse an Zu- und Abläufe dicht und ohne Abflusshindernis ausbilden.
+    Abgerechnet wird je Schacht.
+  san_probe: |
+    Materialprobe des eingebauten Schlauchliners entnehmen und durch eine unabhängige Prüfstelle prüfen lassen.
+    Zu bestimmen sind mindestens Wanddicke, mechanische Eigenschaften und Dichtheit.
+    Entnahmestelle mit dem Auftraggeber abstimmen und wieder schließen. Prüfbericht übergeben.
+  san_dicht: |
+    Sanierte Haltung auf Dichtheit prüfen.
+    Verfahren und Prüfabschnitte vorher mit dem Auftraggeber abstimmen.
+    Prüfprotokolle dem Auftraggeber übergeben. Nicht bestandene Prüfungen nach der Nachbesserung wiederholen.
+  san_tv: |
+    Sanierten Kanal nach Abschluss aller Arbeiten reinigen, mit der Kamera untersuchen und aufzeichnen.
+    Reparaturstellen, geöffnete Anschlüsse und Schachtanbindungen einzeln darstellen.
+    Aufzeichnung und Bericht dem Auftraggeber im vereinbarten Format übergeben.
+  san_doku: |
+    Dokumentation aller Sanierungsarbeiten erstellen und dem Auftraggeber geordnet übergeben.
+    Enthalten sind Angaben je Haltung und Schacht, Einbauprotokolle, Prüfberichte und Nachweise der verwendeten Werkstoffe.

@@ -6,7 +6,7 @@ import type { Leistung } from './regelwerk.ts';
 
 /** Leistung → Vorlage aus regeln/langtexte.yaml */
 export type Langtexte = Map<string, string>;
-const MERKMALE = ['Nennweite', 'Werkstoff', 'Verbauart', 'Tiefenstufe'];
+const MERKMALE = ['Nennweite', 'Werkstoff', 'Verbauart', 'Tiefenstufe', 'Profil', 'Linerart'];
 const PLATZ = /\{([^}]*)\}/g;
 
 export const platzhalter = (fragen: Frage[]): { name: string; text: string }[] => [...MERKMALE.map((name) => ({ name, text: `${name} der Position` })), ...fragen.map((q) => ({ name: q.id, text: q.text }))];
@@ -34,7 +34,7 @@ export function leseLangtexte(yaml: string, leistungen: Leistung[], fragen: Frag
 
 /** Kurztext einer automatisch erstellten Position. */
 export function erzeugeKurztext({ leistung, merkmale: m }: Bedarf): string {
-  const zusatz = [m.Werkstoff, m.Nennweite, m.Verbauart, m.Tiefenstufe && `Tiefe ${m.Tiefenstufe}`].filter(Boolean).join(', ');
+  const zusatz = [m.Werkstoff, m.Nennweite, m.Profil, m.Verbauart, m.Linerart, m.Wanddicke && `Wanddicke ${m.Wanddicke}`, m.Tiefenstufe && `Tiefe ${m.Tiefenstufe}`].filter(Boolean).join(', ');
   return [leistung.text, zusatz].filter(Boolean).join(', ');
 }
 

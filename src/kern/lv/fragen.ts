@@ -1,3 +1,5 @@
+import { type Haltung, verfahrenIn } from './stand.ts';
+
 /** null = ausdrücklich „noch unbekannt“, fehlend = noch nicht beantwortet */
 export type Antwort = string | string[] | null;
 export type Antworten = Record<string, Antwort>;
@@ -19,9 +21,15 @@ export function pruefe(b: Bedingung | null, a: Antworten, zusatz: Record<string,
   return lage;
 }
 
+/** Ergänzt, was sich aus der Haltungsliste ergibt und in „wenn“ genutzt werden darf. */
+export const mitVerfahren = (a: Antworten, haltungen: Haltung[]): Antworten => {
+  const v = verfahrenIn(haltungen);
+  return { ...a, verfahren: v, kombiniert: v.includes('Offene Bauweise') && v.length > 1 ? 'ja' : 'nein' };
+};
+
 /** Nur Fragen, die zu den bisherigen Antworten passen. */
 export const passendeFragen = (r: { fragen: Frage[] }, a: Antworten): Frage[] => {
-  const aus: Frage[] = [], gueltig: Antworten = {};
+  const aus: Frage[] = [], gueltig: Antworten = { verfahren: a.verfahren ?? ['Offene Bauweise'], kombiniert: a.kombiniert ?? 'nein' };
   for (const q of r.fragen) if (pruefe(q.wenn, gueltig) === 'ja') { aus.push(q); if (q.id in a) gueltig[q.id] = a[q.id]!; }
   return aus;
 };

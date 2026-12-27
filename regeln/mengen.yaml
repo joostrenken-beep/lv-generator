@@ -12,10 +12,12 @@ werte:
   ueberdeckung: {wert: 0.30, einheit: m, text: Abdeckung über dem Rohrscheitel}
   ueberstand: {wert: 0.20, einheit: m, text: Zusätzlicher Oberflächenaufbruch je Seite}
   tagesleistung: {wert: 8, einheit: m/Tag, text: Kanalbauleistung je Arbeitstag}
+  sanierleistung: {wert: 40, einheit: m/Tag, text: Sanierte Kanallänge je Arbeitstag}
   arbeitstage: {wert: 5, einheit: Tage/Woche, text: Arbeitstage je Woche}
   pruefabstand: {wert: 50, einheit: m, text: Grabenlänge je Verdichtungsprüfung}
   suchgraben: {wert: 1.5, einheit: m3, text: Aushub je Suchgraben}
   bodendichte: {wert: 1.8, einheit: t/m3, text: Gewicht des Bodens für die Entsorgung}
+  proben_je_haltung: {wert: 1, einheit: St, text: Materialproben je Haltung mit Schlauchliner}
 # Obergrenzen der Tiefenstufen in m
 tiefenstufen: [1.75, 3.50, 5.00]
 # Zwischengrößen je Haltung, von oben nach unten berechnet. Vergleiche ergeben 1 oder 0.

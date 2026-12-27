@@ -44,3 +44,29 @@ preise:
   bestand: 2500
   abfuhr: 32
   schadstoff: 60
+  san_vorflut: 350
+  san_zugang: 400
+  san_zeit: 2500
+  san_reinigen: {dn: [[300, 5], [600, 8], [mehr, 14]]}
+  san_tv_vor: 5
+  san_einragend: 150
+  san_wurzeln: 25
+  san_ablagerung: 20
+  san_kalibrieren: {dn: [[300, 30], [600, 45], [mehr, 70]]}
+  rep_kurzliner: {dn: [[300, 550], [600, 850], [mehr, 1400]]}
+  rep_manschette: {dn: [[300, 650], [600, 950], [mehr, 1600]]}
+  rep_roboter: {dn: [[300, 450], [600, 600], [mehr, 900]]}
+  liner_statik: 250
+  liner: {dn: [[200, 95], [300, 130], [400, 175], [600, 290], [800, 440], [mehr, 700]]}
+  liner_ende: {dn: [[300, 200], [600, 320], [mehr, 500]]}
+  liner_oeffnen: 180
+  liner_hut: 550
+  liner_verpressen: 450
+  sch_dicht: 600
+  sch_beschichten: 220
+  sch_steig: 450
+  sch_gerinne: 700
+  san_probe: 400
+  san_dicht: 6
+  san_tv: 5
+  san_doku: 1500

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { pruefeZahl, type Spalte } from '../kern/lv/eingabe.ts';
-import { type Antwort, type Frage, passendeFragen } from '../kern/lv/fragen.ts';
-import { type Haltung, HALTUNG_LEER, type Kanalart, schaetze, type Stand } from '../kern/lv/stand.ts';
+import { type Antwort, type Frage, mitVerfahren, passendeFragen } from '../kern/lv/fragen.ts';
+import { type Haltung, HALTUNG_LEER, type Kanalart, PROFILE, schaetze, type Stand, VERFAHREN, type Verfahren, verfahrenVon } from '../kern/lv/stand.ts';
 import { alsEingabe, alsText, leseDeutscheZahl } from '../kern/zahl.ts';
 import { dienst } from '../speicher/client.ts';
 import type { ProjektDetail } from '../speicher/projekt.ts';
@@ -34,6 +34,7 @@ export function Projekte() {
         <span className="neben">{anzahl(x.haltungen, 'Haltung', 'Haltungen')}, {x.positionen ? anzahl(x.positionen, 'Position', 'Positionen') : 'noch kein LV'}, geändert {datum(x.geaendertAm)}</span></a></li>)}</ul>
         : <p>Zum Ausprobieren gibt es eine erfundene Maßnahme mit 5 Haltungen, Grundwasser und 10 Anschlüssen.</p>}
       <Knopf aktion={async () => gehe(`/projekt/${await dienst.legeBeispielAn()}`)}>Beispielmaßnahme anlegen</Knopf>
+      <Knopf aktion={async () => gehe(`/projekt/${await dienst.legeBeispielAn(true)}`)}>Beispiel mit Sanierung anlegen</Knopf>
     </>
   );
 }
@@ -76,10 +77,12 @@ export function ProjektAnsicht({ id, teil, nr }: { id: number; teil: string; nr:
 }
 
 const abschnitte = (fragen: Frage[]) => [...new Set(fragen.map((f) => f.abschnitt))];
-const luecken = (h: Haltung) => (['laenge', 'dn', 'tiefeAnfang', 'tiefeEnde', 'von', 'bis'] as const).filter((k) => !h[k]).length;
+const saniert = (h: Haltung) => verfahrenVon(h) !== 'Offene Bauweise';
+const reparaturen = (h: Haltung) => Number(h.kurzliner ?? 0) + Number(h.manschetten ?? 0) + Number(h.roboter ?? 0);
+const luecken = (h: Haltung) => (['laenge', 'dn', 'von', 'bis', ...(saniert(h) ? [] : ['tiefeAnfang', 'tiefeEnde'] as const)] as const).filter((k) => !h[k]).length + (h.verfahren === 'Reparatur' && !reparaturen(h) ? 1 : 0);
 
 function Uebersicht({ d, fragen, setze }: { d: ProjektDetail; fragen: Frage[]; setze: Setze }) {
-  const s = d.stand, passend = passendeFragen({ fragen }, s.antworten);
+  const s = d.stand, passend = passendeFragen({ fragen }, mitVerfahren(s.antworten, s.haltungen));
   const [name, setName] = useState(d.name), [vorlage, setVorlage] = useState(''), [meldung, setMeldung] = useState<{ art: 'gut' | 'fehler'; t: string } | null>(null), [frage, setFrage] = useState(false);
   const unvollstaendig = s.haltungen.filter((h) => luecken(h) > 0).length;
   const k = s.lv && schaetze(s.lv.titel);
@@ -91,7 +94,8 @@ function Uebersicht({ d, fragen, setze }: { d: ProjektDetail; fragen: Frage[]; s
         <div className="reihe"><a className="knopf" href={`#/projekt/${d.id}/plan`}>{d.planName ? 'Plan öffnen' : 'Plan hochladen'}</a><a className="knopf" href={`#/projekt/${d.id}/haltungen`}>Haltungen bearbeiten</a></div>
       </section>
       <section className="karte"><h3>2. Fragen zur Maßnahme</h3>
-        <ul className="schritte">{abschnitte(fragen).map((a, i) => {
+        {!s.haltungen.some(saniert) && <p className="neben">Fragen zur Sanierung erscheinen, sobald eine Haltung das Verfahren Schlauchliner oder Reparatur hat.</p>}
+        <ul className="schritte">{abschnitte(passend).map((a, i) => {
           const f = passend.filter((x) => x.abschnitt === a), n = f.filter((x) => x.id in s.antworten).length;
           return <li key={a}><a href={`#/projekt/${d.id}/fragen/${i}`}><span>{a}</span><span className={n === f.length ? 'marke gut' : 'marke'}>{n} von {f.length}</span></a></li>;
         })}</ul>
@@ -117,14 +121,14 @@ function Uebersicht({ d, fragen, setze }: { d: ProjektDetail; fragen: Frage[]; s
 }
 
 function Fragen({ d, fragen, nr, speichere }: { d: ProjektDetail; fragen: Frage[]; nr: number; speichere: (s: Partial<Stand>) => Promise<string | null> }) {
-  const a = d.stand.antworten, namen = abschnitte(fragen), name = namen[nr] ?? namen[0]!;
+  const a = d.stand.antworten, passend = passendeFragen({ fragen }, mitVerfahren(a, d.stand.haltungen)), namen = abschnitte(passend), name = namen[nr] ?? namen[0]!;
   const setze = (id: string, w: Antwort | undefined) => { const { [id]: _, ...rest } = a; return speichere({ antworten: w === undefined ? rest : { ...rest, [id]: w } }); };
   const weiter = nr + 1 < namen.length;
   return (
     <>
       <p className="neben">Schritt {nr + 1} von {namen.length}</p>
       <h2>{name}</h2>
-      {passendeFragen({ fragen }, a).filter((f) => f.abschnitt === name).map((f) => <Frageblock key={f.id} f={f} w={a[f.id]} setze={(w) => setze(f.id, w)} />)}
+      {passend.filter((f) => f.abschnitt === name).map((f) => <Frageblock key={f.id} f={f} w={a[f.id]} setze={(w) => setze(f.id, w)} />)}
       <div className="reihe">{nr > 0 && <a className="knopf" href={`#/projekt/${d.id}/fragen/${nr - 1}`}>Zurück</a>}
         <a className="knopf haupt" href={weiter ? `#/projekt/${d.id}/fragen/${nr + 1}` : `#/projekt/${d.id}`}>{weiter ? `Weiter: ${namen[nr + 1]}` : 'Fertig'}</a></div>
     </>
@@ -178,6 +182,7 @@ function Haltungen({ d, speichere }: { d: ProjektDetail; speichere: (s: Partial<
       <h2>Haltungen</h2>
       {meldung && <Hinweis art={meldung.art}>{meldung.t}</Hinweis>}
       {h.length > 1 && <details className="karte"><summary className="auf">Angabe für alle Haltungen eintragen</summary><div className="formular">
+        <label>Verfahren für alle<select value="" onChange={(e) => setze(h.map((y) => ({ ...y, verfahren: e.target.value as Verfahren })))}><option value="">Bitte wählen</option>{VERFAHREN.map((v) => <option key={v}>{v}</option>)}</select></label>
         <Eingabe name="DN alle" label="Nennweite für alle (mm)" zahl pruefe={spalte('dn')} wert="" setze={(x) => x && setze(h.map((y) => ({ ...y, dn: x })))} />
         <label>Werkstoff für alle<select value="" onChange={(e) => setze(h.map((y) => ({ ...y, werkstoff: e.target.value })))}><option value="">Bitte wählen</option>{WERKSTOFFE.map((w) => <option key={w}>{w}</option>)}</select></label>
         <label>Kanalart für alle<select value="" onChange={(e) => setze(h.map((y) => ({ ...y, kanal: e.target.value as Kanalart })))}><option value="">Bitte wählen</option><option>Schmutzwasser</option><option>Regenwasser</option></select></label>
@@ -185,14 +190,16 @@ function Haltungen({ d, speichere }: { d: ProjektDetail; speichere: (s: Partial<
       {h.map((x) => (
         <details className="pdfpos" key={x.id} open={offen === x.id} onToggle={(e) => { if (e.currentTarget.open) setOffen(x.id); else if (offen === x.id) setOffen(''); }}>
           <summary><span className="titel">{x.von || '?'} bis {x.bis || '?'}</span>
-            <span className="neben">{x.laenge ? `${zahl(x.laenge)} m` : 'Länge fehlt'}, {x.dn ? `DN ${x.dn}` : 'DN fehlt'}, {x.tiefeAnfang && x.tiefeEnde ? `Tiefe ${zahl(x.tiefeAnfang)} bis ${zahl(x.tiefeEnde)} m` : 'Tiefe fehlt'}{x.anschluesse && `, ${anzahl(Number(x.anschluesse), 'Anschluss', 'Anschlüsse')}`}</span>
+            <span className="neben">{x.laenge ? `${zahl(x.laenge)} m` : 'Länge fehlt'}, {x.dn ? `DN ${x.dn}` : 'DN fehlt'}, {saniert(x) ? `${verfahrenVon(x)}${reparaturen(x) ? `, ${anzahl(reparaturen(x), 'Reparatur', 'Reparaturen')}` : ''}` : x.tiefeAnfang && x.tiefeEnde ? `Tiefe ${zahl(x.tiefeAnfang)} bis ${zahl(x.tiefeEnde)} m` : 'Tiefe fehlt'}{x.anschluesse && `, ${anzahl(Number(x.anschluesse), 'Anschluss', 'Anschlüsse')}`}</span>
             {luecken(x) > 0 && <span className="marke warnung">Angaben fehlen</span>}</summary>
           <div className="formular">
+            <label>Verfahren<select value={verfahrenVon(x)} onChange={(e) => aendere(x.id, { verfahren: e.target.value as Verfahren })}>{VERFAHREN.map((v) => <option key={v}>{v}</option>)}</select></label>
             <div className="paar"><Eingabe name="von" label="Von Schacht" wert={x.von} setze={(w) => aendere(x.id, { von: w })} /><Eingabe name="bis" label="Bis Schacht" wert={x.bis} setze={(w) => aendere(x.id, { bis: w })} /></div>
-            <div className="paar"><Eingabe name="l" label="Länge (m)" zahl pruefe={spalte('laenge')} wert={x.laenge} setze={(w) => aendere(x.id, { laenge: w })} /><Eingabe name="dn" label="Nennweite (mm)" zahl pruefe={spalte('dn')} wert={x.dn} setze={(w) => aendere(x.id, { dn: w })} /></div>
-            <div className="paar"><Eingabe name="ta" label="Tiefe Anfang (m)" zahl pruefe={spalte('tiefeAnfang')} wert={x.tiefeAnfang} setze={(w) => aendere(x.id, { tiefeAnfang: w })} /><Eingabe name="te" label="Tiefe Ende (m)" zahl pruefe={spalte('tiefeEnde')} wert={x.tiefeEnde} setze={(w) => aendere(x.id, { tiefeEnde: w })} /></div>
+            <div className="paar"><Eingabe name="l" label="Länge (m)" zahl pruefe={spalte('laenge')} wert={x.laenge} setze={(w) => aendere(x.id, { laenge: w })} /><Eingabe name="dn" label={x.profil && x.profil !== 'Kreisprofil' ? 'Breite (mm)' : 'Nennweite (mm)'} zahl pruefe={spalte('dn')} wert={x.dn} setze={(w) => aendere(x.id, { dn: w })} /></div>
+            {!saniert(x) && <div className="paar"><Eingabe name="ta" label="Tiefe Anfang (m)" zahl pruefe={spalte('tiefeAnfang')} wert={x.tiefeAnfang} setze={(w) => aendere(x.id, { tiefeAnfang: w })} /><Eingabe name="te" label="Tiefe Ende (m)" zahl pruefe={spalte('tiefeEnde')} wert={x.tiefeEnde} setze={(w) => aendere(x.id, { tiefeEnde: w })} /></div>}
             <Eingabe name="an" label="Anzahl Anschlüsse" zahl pruefe={spalte('anschluesse')} wert={x.anschluesse} setze={(w) => aendere(x.id, { anschluesse: w })} />
-            <label>Werkstoff<select value={x.werkstoff} onChange={(e) => aendere(x.id, { werkstoff: e.target.value })}><option value="">noch unbekannt</option>{[...new Set([...WERKSTOFFE, x.werkstoff])].filter(Boolean).map((w) => <option key={w}>{w}</option>)}</select></label>
+            {saniert(x) && <Sanierung x={x} aendere={(n) => aendere(x.id, n)} />}
+            <label>{saniert(x) ? 'Werkstoff des Altrohrs' : 'Werkstoff'}<select value={x.werkstoff} onChange={(e) => aendere(x.id, { werkstoff: e.target.value })}><option value="">noch unbekannt</option>{[...new Set([...WERKSTOFFE, x.werkstoff])].filter(Boolean).map((w) => <option key={w}>{w}</option>)}</select></label>
             <label>Kanalart<select value={x.kanal} onChange={(e) => aendere(x.id, { kanal: e.target.value as Kanalart })}><option value="">noch unbekannt</option><option>Schmutzwasser</option><option>Regenwasser</option></select></label>
             <Knopf art="gefahr" aktion={() => setze(h.filter((y) => y.id !== x.id))}>Haltung entfernen</Knopf>
           </div>
@@ -201,7 +208,7 @@ function Haltungen({ d, speichere }: { d: ProjektDetail; speichere: (s: Partial<
       <Knopf art={h.length ? 'normal' : 'haupt'} aktion={async () => {
         const id = crypto.randomUUID(), l = h.at(-1);
         // Die nächste Haltung beginnt meist dort, wo die letzte endet.
-        await setze([...h, { ...HALTUNG_LEER, id, von: l?.bis ?? '', dn: l?.dn ?? '', werkstoff: l?.werkstoff ?? '', kanal: l?.kanal ?? '', tiefeAnfang: l?.tiefeEnde ?? '' }]);
+        await setze([...h, { ...HALTUNG_LEER, id, von: l?.bis ?? '', dn: l?.dn ?? '', werkstoff: l?.werkstoff ?? '', kanal: l?.kanal ?? '', tiefeAnfang: l?.tiefeEnde ?? '', ...(l?.verfahren && { verfahren: l.verfahren }), ...(l?.profil && { profil: l.profil }) }]);
         setOffen(id);
       }}>Haltung hinzufügen</Knopf>
       <section className="karte"><h3>Haltungsliste laden</h3>
@@ -220,4 +227,14 @@ function Haltungen({ d, speichere }: { d: ProjektDetail; speichere: (s: Partial<
     </>
   );
 }
-const VORLAGE = '\uFEFFKanalart;Von;Bis;Länge;DN;Werkstoff;Tiefe Anfang;Tiefe Ende;Anschlüsse\r\nSchmutzwasser;S1;S2;45,50;250;Steinzeug;2,40;2,60;3\r\n';
+function Sanierung({ x, aendere }: { x: Haltung; aendere: (n: Partial<Haltung>) => unknown }) {
+  const zahlfeld = (k: 'kurzliner' | 'manschetten' | 'roboter' | 'stillgelegt', label: string) => <Eingabe name={k} label={label} zahl pruefe={spalte(k)} wert={x[k] ?? ''} setze={(w) => aendere({ [k]: w })} />;
+  return <>
+    {x.verfahren === 'Schlauchliner' && zahlfeld('stillgelegt', 'Davon stillgelegte Anschlüsse')}
+    <label>Profil<select value={x.profil ?? 'Kreisprofil'} onChange={(e) => aendere({ profil: e.target.value })}>{PROFILE.map((p) => <option key={p}>{p}</option>)}</select></label>
+    <Eingabe name="schaden" label="Schadensbild" wert={x.schaden ?? ''} setze={(w) => aendere({ schaden: w })} />
+    <div className="paar">{zahlfeld('kurzliner', 'Anzahl Kurzliner')}{zahlfeld('manschetten', 'Anzahl Manschetten')}</div>
+    {zahlfeld('roboter', 'Anzahl Roboterreparaturen')}
+  </>;
+}
+const VORLAGE = '\uFEFFKanalart;Von;Bis;Länge;DN;Werkstoff;Tiefe Anfang;Tiefe Ende;Anschlüsse;Verfahren;Profil;Schadensbild;Stillgelegt;Kurzliner;Manschetten;Roboter\r\nSchmutzwasser;S1;S2;45,50;250;Steinzeug;2,40;2,60;3;Offene Bauweise;;;;;;\r\nSchmutzwasser;S2;S3;52,00;300;Beton;;;4;Schlauchliner;Kreis;Längsrisse;1;;;\r\n';

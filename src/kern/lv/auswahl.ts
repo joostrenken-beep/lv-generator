@@ -6,6 +6,7 @@ export interface Quelle { id: number; name: string; einheit: string; merkmale: M
 export interface Wahl { id: number; punkte: number; passt: string[]; offen: string[]; gegen: string[] }
 export interface Auswahl { gewaehlt: Wahl | null; alternativen: Wahl[]; andereEinheiten: string[]; /** gleich lautende Quellpositionen neben der gewählten */ gleiche: number[] }
 
+const zahl = (t: string | undefined) => Number(t?.match(/[\d,]+/)?.[0].replace(',', '.'));
 function spanne(t: string): { von: Dez; bis: Dez | null } | null {
   const z = (t.match(/\d+,\d+/g) ?? []).map((x) => new Dez(x.replace(',', '.')));
   if (!z.length) return null;
@@ -23,12 +24,15 @@ export function waehle(b: Bedarf, quellen: Quelle[]): Auswahl {
   const andereEinheiten = [...new Set(namentlich.filter((q) => q.einheit !== l.einheit).map((q) => q.einheit || 'ohne Einheit'))];
   const wahlen = namentlich.filter((q) => q.einheit === l.einheit).map((q): Wahl & { q: Quelle } => {
     const passt: string[] = [], offen: string[] = [], gegen: string[] = [];
-    for (const k of ['Nennweite', 'Werkstoff', 'Verbauart']) {
+    for (const k of ['Nennweite', 'Werkstoff', 'Verbauart', 'Linerart', 'Wanddicke']) {
       const soll = b.merkmale[k], ist = q.merkmale[k];
-      if (soll && ist) (soll === ist ? passt : gegen).push(soll === ist ? k : `${k} ${ist} statt ${soll}`);
+      // Bei Eiprofil nennt die Quelle oft Breite und Höhe, zum Beispiel DN 600/900.
+      const gleich = soll === ist || (!!b.merkmale.Profil && !!ist?.startsWith(`${soll}/`)) || (k === 'Wanddicke' && zahl(soll) === zahl(ist));
+      if (soll && ist) (gleich ? passt : gegen).push(gleich ? k : `${k} ${ist} statt ${soll}`);
       else if (soll) offen.push(`${k} in der Quelle nicht genannt`);
       else if (ist && k in b.merkmale) offen.push(`${k} noch unbekannt, Quelle nennt ${ist}`);
     }
+    if (l.teile.includes('profil') && (b.merkmale.Profil || 'Kreisprofil') !== (q.merkmale.Profil ?? 'Kreisprofil')) gegen.push(`${q.merkmale.Profil ?? 'Kreisprofil'} statt ${b.merkmale.Profil || 'Kreisprofil'}`);
     const s = q.merkmale.Tiefenstufe ? spanne(q.merkmale.Tiefenstufe) : null;
     if (b.tiefen) {
       if (!s) offen.push('Tiefe in der Quelle nicht genannt');

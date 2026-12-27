@@ -11,7 +11,7 @@ import { Dienst, type Preisart } from './dienst.ts';
 import { Datenfehler } from './fehler.ts';
 
 /** Erhöhen, wenn sich das Programm der Einordnung ändert. Dann werden alle Positionen neu eingeordnet. */
-const EINORDNUNG_FASSUNG = 1;
+const EINORDNUNG_FASSUNG = 2;
 const regeln = leseRegeln(regelText);
 
 export interface Suchfilter { text: string; bereich: string; nennweite: string; einheit: string; ab: number }

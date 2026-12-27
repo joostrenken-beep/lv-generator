@@ -52,6 +52,10 @@ merkmale:
     Betondecke: [betondecke, betonfahrbahn]
     Platten: [plattenbelag, gehwegplatte]
     Ungebunden: [ungebunden, wassergebunden, schotterweg]
+  Profil:
+    Kreisprofil: [kreisprofil]
+    Eiprofil: [eiprofil, eiquerschnitt]
+    Maulprofil: [maulprofil]
   Linerart:
     GFK-Schlauchliner UV: [uv-härt, uv-licht, lichthärt]
     Nadelfilzliner warmhärtend: [nadelfilz, warmhärt, dampfhärt]

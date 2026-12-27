@@ -115,15 +115,56 @@ test('Plan antippen, Fragen beantworten, LV ohne Quellen', async ({ page }) => {
 test('kein seitliches Verschieben auf schmalen Geräten', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('#/neu');
-  await page.getByRole('button', { name: 'Beispielmaßnahme anlegen' }).click();
+  await page.getByRole('button', { name: 'Beispiel mit Sanierung anlegen' }).click();
   await expect(page).toHaveURL(/projekt\/\d+$/);
   await page.getByRole('button', { name: 'LV erstellen' }).click();
   await expect(page).toHaveURL(/\/lv$/);
   const basis = page.url().replace(/.*#/, '#').replace('/lv', '');
-  for (const teil of ['', '/lv', '/fragen/0', '/fragen/3', '/haltungen', '/plan']) {
+  for (const teil of ['', '/lv', '/fragen/0', '/fragen/3', '/fragen/7', '/haltungen', '/plan']) {
     await page.goto(basis + teil);
     await expect(page.locator('h2').first()).toBeVisible();
     for (const s of await page.locator('main details:not([open]) > summary').all()) if (await s.isVisible()) await s.click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth), teil).toBeLessThanOrEqual(320);
   }
+});
+
+test('Sanierung: Verfahren wählen, passende Fragen, kombiniertes LV', async ({ page }) => {
+  const fehler: string[] = [];
+  page.on('pageerror', (e) => fehler.push(e.message));
+  await page.goto('#/neu');
+  await page.getByLabel('Name der Maßnahme').fill('Kombination');
+  await page.getByRole('button', { name: 'Maßnahme anlegen', exact: true }).click();
+  await expect(page.getByText('Fragen zur Sanierung erscheinen')).toBeVisible();
+  await page.getByRole('link', { name: 'Haltungen bearbeiten' }).click();
+  await page.locator('input[type=file]').setInputFiles({ name: 'h.csv', mimeType: 'text/csv', buffer: Buffer.from('Von;Bis;Länge;DN;Tiefe Anfang;Tiefe Ende;Anschlüsse\nS1;S2;40;250;2;2,2;2\nS2;S3;60;300;;;4') });
+  await expect(page.getByText('Angaben fehlen')).toHaveCount(1);
+  const h = page.locator('.pdfpos', { hasText: 'S2 bis S3' });
+  await h.locator('summary').click();
+  await expect(h.getByLabel('Tiefe Anfang (m)')).toBeVisible();
+  await h.getByLabel('Verfahren').selectOption('Reparatur');
+  await expect(h.getByLabel('Tiefe Anfang (m)')).toHaveCount(0);
+  await expect(page.getByText('Angaben fehlen')).toHaveCount(1);
+  await h.getByLabel('Verfahren').selectOption('Schlauchliner');
+  await expect(page.getByText('Angaben fehlen')).toHaveCount(0);
+  await h.getByLabel('Davon stillgelegte Anschlüsse').fill('1');
+  await h.getByLabel('Schadensbild').fill('Risse');
+  await h.getByLabel('Schadensbild').blur();
+  if (BILDER) await page.screenshot({ path: `${BILDER}/e5-haltung.png`, fullPage: true });
+  await page.getByRole('link', { name: 'Fertig' }).click();
+  await expect(page.getByText('2 Haltungen, alle Maße vorhanden')).toBeVisible();
+  if (BILDER) await page.screenshot({ path: `${BILDER}/e5-uebersicht.png`, fullPage: true });
+  await page.getByRole('link', { name: /^Schlauchliner/ }).click();
+  await page.getByRole('group', { name: 'Welches Linersystem' }).getByLabel('GFK-Schlauchliner UV').check();
+  await page.getByRole('group', { name: 'Wie werden geöffnete Anschlüsse' }).getByLabel('Hutprofil').check();
+  if (BILDER) await page.screenshot({ path: `${BILDER}/e5-fragen.png`, fullPage: true });
+  await page.getByRole('link', { name: 'Kombination' }).click();
+  await page.getByRole('button', { name: 'LV erstellen' }).click();
+  await page.locator('.gliederung > summary', { hasText: 'Schlauchlining' }).click();
+  await page.locator('.position > summary', { hasText: 'Hutprofil' }).click();
+  await page.getByText('Rechenweg der Menge').click();
+  await page.locator('.nachweis > summary', { hasText: 'S2 bis S3 (Risse)' }).click();
+  await expect(page.getByText('max(4,00 − 1,00; 0) = 3,00')).toBeVisible();
+  if (BILDER) await page.screenshot({ path: `${BILDER}/e5-lv.png`, fullPage: true });
+  await expect(page.locator('.gliederung > summary', { hasText: 'Erdarbeiten' })).toBeVisible();
+  expect(fehler).toEqual([]);
 });

@@ -34,8 +34,9 @@ export function nimmPreisAn(b: Bedarf, stufen: Preisstufe[]): { preis: Dez; stuf
   const s = stufen.filter((x) => x.leistung === b.leistung.id), nach = s[0]?.nach;
   if (!s[0]) return null;
   if (!nach) return { preis: s[0].preis, stufe: '' };
+  const profil = b.merkmale.Profil ? ` Der Preis richtet sich nur nach der Breite, nicht nach dem ${b.merkmale.Profil}.` : '';
   const dn = b.merkmale.Nennweite?.match(/\d+/)?.[0];
   const wert = nach === 'dn' ? (dn ? new Dez(dn) : null) : b.tiefen?.max ?? null;
   const t = wert ? s.find((x) => !x.bis || wert.lte(x.bis))! : s[Math.floor((s.length - 1) / 2)]!;
-  return { preis: t.preis, stufe: wert ? '' : `${nach === 'dn' ? 'Nennweite' : 'Tiefe'} unbekannt, mittlere Preisstufe verwendet.` };
+  return { preis: t.preis, stufe: `${wert ? '' : `${nach === 'dn' ? 'Nennweite' : 'Tiefe'} unbekannt, mittlere Preisstufe verwendet.`}${profil}`.trim() };
 }
