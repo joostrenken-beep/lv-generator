@@ -1,7 +1,7 @@
 import { type LvPosition, nummeriere, type Stand } from '../lv/stand.ts';
 
 /** Angaben, die nur für die Ausgabe gebraucht werden. */
-export interface Ausgabeangaben { nummer: string; auftraggeber: string; strasse: string; plz: string; sitz: string; vorbemerkungen: string; /** Umsatzsteuer in Prozent, nur für die interne Excel-Datei */ ust: string }
+export interface Ausgabeangaben { nummer: string; auftraggeber: string; strasse: string; plz: string; sitz: string; vorbemerkungen: string; /** Umsatzsteuer in Prozent, nur für die interne Excel-Datei */ ust: string; /** Vorbemerkungen enthalten Text von Copilot, nur intern */ kiVorbemerkungen?: boolean }
 export const ANGABEN_LEER: Ausgabeangaben = { nummer: '', auftraggeber: '', strasse: '', plz: '', sitz: '', vorbemerkungen: '', ust: '19' };
 
 /**

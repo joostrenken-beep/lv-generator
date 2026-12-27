@@ -1,0 +1,36 @@
+# Regeln für den Prüfbericht vor der Ausgabe. Alle Treffer sind Hinweise, sie sperren nichts.
+status: fachlich zu prüfen
+
+# Tiefenunterschied am selben Schacht zwischen zwei Haltungen, ab dem nachgefragt wird (m)
+tiefensprung: 0.5
+
+# Widersprüche: wenn = trifft zu, ohne = ist beantwortet, aber nicht so. verfahren kommt aus der Haltungsliste.
+widersprueche:
+  - {wenn: {verfahren: Offene Bauweise}, ohne: {unterlagen: Baugrundgutachten}, text: "Offene Bauweise ist geplant, aber es liegt kein Baugrundgutachten vor."}
+  - {wenn: {verfahren: [Schlauchliner, Reparatur]}, ohne: {unterlagen: TV-Inspektion}, text: "Eine Sanierung ist geplant, aber es liegt keine TV-Inspektion vor."}
+  - {wenn: {verfahren: Offene Bauweise}, ohne: {unterlagen: Leitungsauskünfte}, text: "Offene Bauweise ist geplant, aber es liegen keine Leitungsauskünfte vor."}
+  - {wenn: {sperrung: keine Sperrung, belag: Asphalt}, text: "Der Kanal liegt unter Asphalt, aber es ist keine Verkehrssperrung vorgesehen."}
+  - {wenn: {grundwasser: ja, verbauart: Verbauplatten}, text: "Grundwasser im Graben und Verbauplatten sind gewählt. Bitte prüfen, ob die Verbauart dafür geeignet ist."}
+  - {wenn: {liner_statik: Nachweis durch Bieter, altrohrzustand: Zustand I}, text: "Für Altrohrzustand I ist ein statischer Nachweis des Bieters gewählt. Bitte prüfen, ob beides zusammenpasst."}
+
+# Antworten, die im LV vorkommen sollten. suche: eines dieser Wörter in Positionen oder Vorbemerkungen genügt.
+antworten:
+  - {frage: verkehr_besonders, antwort: Busverkehr, suche: [busverkehr, linienbus, bushaltestelle]}
+  - {frage: verkehr_besonders, antwort: Anliegerzufahrten, suche: [anlieger]}
+  - {frage: verkehr_besonders, antwort: Rettungswege, suche: [rettungsweg, feuerwehr]}
+  - {frage: besonderheiten, antwort: Beengte Verhältnisse, suche: [beengt]}
+  - {frage: besonderheiten, antwort: Fehlende Lagerflächen, suche: [fehlende lagerfläche, keine lagerfläche, lagerflächen stehen nicht]}
+  - {frage: besonderheiten, antwort: Denkmalschutz, suche: [denkmal]}
+  - {frage: beteiligte, antwort: Straßenbaulastträger, suche: [baulastträger]}
+  - {frage: beteiligte, antwort: Andere Versorgungssparten, suche: [versorgungssparte, versorgungsträger, versorgungsunternehmen]}
+  - {frage: beteiligte, antwort: Kostenteilung mit Dritten, suche: [kostenteilung, kostenträger]}
+  - {frage: anwohnerschutz, antwort: Lärm, suche: [lärm]}
+  - {frage: anwohnerschutz, antwort: Geruch, suche: [geruch]}
+  - {frage: arbeitszeit, antwort: nachts, suche: [nachts, nachtarbeit]}
+  - {frage: arbeitszeit, antwort: am Wochenende, suche: [wochenend]}
+
+# Wörter, die auf „straße“, „gasse“ oder „allee“ enden, aber kein Straßenname sind
+keine_strassennamen: [Straße, Fahrstraße, Baustraße, Bundesstraße, Landesstraße, Kreisstraße, Gemeindestraße, Anliegerstraße, Wohnstraße, Umleitungsstraße, Zufahrtsstraße, Nebenstraße, Hauptstraße, Verkehrsstraße, Gasse, Allee, Trasse]
+
+# Folgt auf eines dieser Wörter ein Name, ist der Text vermutlich nicht produktneutral
+produktwoerter: [Fabrikat, Hersteller, Marke, Firma, Fa., Typ]

@@ -2,6 +2,7 @@ import { strToU8, zipSync } from 'fflate';
 import type { Nachweis } from '../lv/berechnung.ts';
 import { type LvPosition, nummeriere, type Stand } from '../lv/stand.ts';
 import { Dez, rundeGeld } from '../zahl.ts';
+import { type Befund, befundSchluessel } from './pruefung.ts';
 import { ANGABEN_LEER, bereinige, datumDeutsch, nummeriereFelder } from './modell.ts';
 
 const esc = (s: string) => bereinige(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -37,7 +38,7 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleShe
 const status = (p: LvPosition) => (p.ep === null ? 'Preis fehlt' : p.preisAnnahme ? 'angenommen' : p.hand.includes('ep') ? 'von Hand' : 'Marktpreis');
 
 /** Bepreistes LV mit lebenden Formeln. Nur für den internen Gebrauch. */
-export function schreibeExcel(name: string, s: Stand, nachweise: Map<string, Nachweis[]>, datum: string): Uint8Array<ArrayBuffer> {
+export function schreibeExcel(name: string, s: Stand, nachweise: Map<string, Nachweis[]>, datum: string, befunde: Befund[] = []): Uint8Array<ArrayBuffer> {
   const titel = nummeriere(s.lv?.titel ?? []), mitLos = titel.some((x) => x.los), ust = new Dez(s.ausgabe?.ust || ANGABEN_LEER.ust);
   const kopf = (x: string, spalten: string[]): Zelle[][] => [[t(INTERN, 'intern')], [t(`${name}: ${x}`, 'ueber')], [t(`Stand ${datumDeutsch(datum)}. Entwurf, fachlich zu prüfen.`, 'stand')], spalten.map((c) => t(c, 'kopf'))];
   const START = 4;
@@ -54,7 +55,7 @@ export function schreibeExcel(name: string, s: Stand, nachweise: Map<string, Nac
     const pos = x.positionen.map(({ oz, p }, i): Zelle[] => {
       const n = zeile + 1 + i, gp = p.menge !== null && p.ep !== null ? rundeGeld(new Dez(p.menge).times(p.ep)) : null;
       if (gp) summe = summe.plus(gp);
-      return [t(oz), t(p.kurztext), z(p.menge, p.menge === null ? 'luecke' : 'menge'), t(p.einheit), z(p.ep, p.ep === null ? 'luecke' : p.preisAnnahme ? 'annahme' : 'ep'), fx(`IF(COUNT(C${n},E${n})=2,ROUND(C${n}*E${n},2),"")`, gp, 'gp'), t(status(p), p.ep === null ? 'luecke' : p.preisAnnahme ? 'annahme' : 'text'), t([...(p.neu && !p.textGeprueft ? ['neu, Text prüfen'] : []), ...p.hinweise].join('\n'))];
+      return [t(oz), t(p.kurztext), z(p.menge, p.menge === null ? 'luecke' : 'menge'), t(p.einheit), z(p.ep, p.ep === null ? 'luecke' : p.preisAnnahme ? 'annahme' : 'ep'), fx(`IF(COUNT(C${n},E${n})=2,ROUND(C${n}*E${n},2),"")`, gp, 'gp'), t(status(p), p.ep === null ? 'luecke' : p.preisAnnahme ? 'annahme' : 'text'), t([...(p.neu && !p.textGeprueft ? ['neu, Text prüfen'] : []), ...(p.kiText ? ['Text von Copilot'] : []), ...p.hinweise].join('\n'))];
     });
     lv.push([t(x.oz, 'titel'), t(x.titel.name, 'titel'), t('', 'titel'), t('', 'titel'), t('', 'titel'), pos.length ? fx(`SUM(F${zeile + 1}:F${letzte})`, summe, 'titelgp') : z('0', 'titelgp'), t('', 'titel'), t('', 'titel')], ...pos);
     summen.push({ oz: x.oz, name: x.titel.name, zeile, summe, los: x.los });
@@ -101,10 +102,14 @@ export function schreibeExcel(name: string, s: Stand, nachweise: Map<string, Nac
     if (p.neu && !p.textGeprueft) offen.push([t('Text prüfen'), t(`${oz} ${p.kurztext}`)]);
   }
 
+  const bericht = kopf('Prüfbericht', ['Thema', 'Einstufung', 'Befund', 'Stellen', 'Stand']);
+  for (const b of befunde) bericht.push([t(b.thema), t(b.art === 'sperre' ? 'vor Ausgabe klären' : 'Hinweis'), t(b.text), t(b.oz.join(', ')), t(b.art === 'warnung' && s.gesehen?.includes(befundSchluessel(b)) ? 'bestätigt' : 'offen')]);
+
   const blaetter: Blatt[] = [
     { name: 'Zusammenstellung', breiten: [10, 55, 20], zeilen: ueb, kopfzeile: START }, { name: 'LV', breiten: [13, 50, 12, 9, 14, 16, 14, 60], zeilen: lv, kopfzeile: START },
     { name: 'Preisherkunft', breiten: [13, 40, 14, 14, 45, 30, 30, 14, 12, 14, 60], zeilen: her, kopfzeile: START }, { name: 'Mengenermittlung', breiten: [13, 40, 24, 90, 18], zeilen: mengen, kopfzeile: START },
     { name: 'Offene Punkte', breiten: [20, 110], zeilen: offen, kopfzeile: START }, { name: 'Langtexte', breiten: [13, 40, 100], zeilen: texte, kopfzeile: START },
+    { name: 'Prüfbericht', breiten: [30, 18, 80, 40, 12], zeilen: bericht, kopfzeile: START },
   ];
   const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', PAKET = 'http://schemas.openxmlformats.org/package/2006', X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', M = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
   const dateien: Record<string, string> = {

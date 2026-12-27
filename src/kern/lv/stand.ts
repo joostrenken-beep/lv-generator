@@ -40,6 +40,8 @@ export interface LvPosition {
   hand: HandFeld[]; herkunft: Herkunft | null; alternativen: Alternative[]; grund: string; preisgrund: string; hinweise: string[];
   /** Preis stammt nicht aus Marktpreisen der Quell-LVs, sondern ist angenommen und zu prüfen */
   preisAnnahme?: boolean;
+  /** Text wurde über die Copilot-Brücke formuliert. Bleibt intern markiert, auch nach der Bestätigung. */
+  kiText?: boolean;
 }
 export interface LvTitel { id: string; los: string; name: string; positionen: LvPosition[] }
 export interface OffenerPunkt { art: 'unbekannt' | 'annahme' | 'hinweis'; text: string }
@@ -50,7 +52,7 @@ export interface LvEntwurf {
   /** Eingangswerte dieser Berechnung, damit der Rechenweg zum Ergebnis passt */
   grundlage: { antworten: Antworten; haltungen: Haltung[]; werte: Record<string, string>; tiefenstufen: string[]; preisannahmen?: Record<string, string>; /** true = nur Vorgaben, sonst die eigenen Vorlagen; fehlt bei LVs aus der Zeit vor den automatischen Langtexten */ langtexte?: true | Record<string, string> };
 }
-export interface Stand { antworten: Antworten; haltungen: Haltung[]; plan: Plan; lv: LvEntwurf | null; ausgabe?: Ausgabeangaben }
+export interface Stand { antworten: Antworten; haltungen: Haltung[]; plan: Plan; lv: LvEntwurf | null; ausgabe?: Ausgabeangaben; /** im Prüfbericht als gesehen bestätigte Hinweise */ gesehen?: string[] }
 export const STAND_LEER: Stand = { antworten: {}, haltungen: [], plan: PLAN_LEER, lv: null };
 
 /** Ordnungszahlen ergeben sich aus der Reihenfolge. */

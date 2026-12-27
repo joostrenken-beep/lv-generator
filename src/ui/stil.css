@@ -185,3 +185,18 @@ a.knopf { text-decoration: none; }
 @media (max-width: 420px) { nav a { padding-inline: .1rem; font-size: .875rem; } }
 
 .oben { position: sticky; top: 0; z-index: 5; }
+.befund { padding: .5rem 0; border-top: 1px solid var(--linie); }
+.befund .haken { font-weight: 400; }
+.befund p { overflow-wrap: anywhere; }
+.kopiertext { max-height: 24rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--grund); border: 1px solid var(--linie); border-radius: 6px; padding: .75rem; font: .875rem/1.5 ui-monospace, monospace; }
+.vergleich { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--grund); border-radius: 6px; padding: .75rem; margin: .5rem 0; }
+.vergleich ins { background: var(--gruen-f); color: var(--gruen); }
+.vergleich del { background: var(--rot-f); color: var(--rot); }
+.anleitung li { margin: .35rem 0; }
+.karte .auswahl { font-weight: 400; min-height: 44px; }
+.vergleich ins + del, .vergleich del + ins, .vergleich span + del, .vergleich span + ins { margin-left: .2em; }
+.thema { list-style: none; }
+.thema::-webkit-details-marker { display: none; }
+.thema::before { content: '+'; width: .8rem; color: var(--akzent); }
+details[open] > .thema::before { content: '–'; }
+.thema > span:first-of-type { flex: 1; }

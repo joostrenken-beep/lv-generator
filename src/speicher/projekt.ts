@@ -177,7 +177,7 @@ export class ProjektDienst extends KatalogDienst {
     this.db.exec({ sql: 'UPDATE projekt SET name = ? WHERE id = ?', bind: [name.trim(), id] });
     this.geaendert();
   }
-  loescheProjekt(id: number): void { this.db.exec({ sql: 'DELETE FROM projekt WHERE id = ?', bind: [id] }); this.geaendert(); }
+  loescheProjekt(id: number): void { this.db.exec({ sql: 'DELETE FROM projekt WHERE id = ?', bind: [id] }); this.db.exec({ sql: 'DELETE FROM einstellung WHERE schluessel = ?', bind: [`copilot:${id}`] }); this.geaendert(); }
 
   /** Ersetzt die genannten Teile des Arbeitsstandes und merkt sich den vorigen. */
   speichereStand(id: number, teil: Partial<Stand>): ProjektDetail {
@@ -308,7 +308,7 @@ export class ProjektDienst extends KatalogDienst {
       if (v?.hand.length) {
         if (v.hand.includes('menge')) p.menge = v.menge;
         if (v.hand.includes('quelle') && v.herkunft) p = { ...p, ...(this.ausQuelle(v.herkunft.id, p.menge) ?? { ...v, hinweise: v.hinweise }), id: p.id, menge: p.menge, grund: v.grund };
-        if (v.hand.includes('text')) Object.assign(p, { kurztext: v.kurztext, langtext: v.langtext || (p.neu ? p.langtext : ''), einheit: v.einheit });
+        if (v.hand.includes('text')) Object.assign(p, { kurztext: v.kurztext, langtext: v.langtext || (p.neu ? p.langtext : ''), einheit: v.einheit, ...(v.kiText ? { kiText: true, neu: true } : {}) });
         if (v.hand.includes('ep')) Object.assign(p, { ep: v.ep, preisgrund: v.preisgrund });
         p.hand = v.hand;
       }
@@ -326,6 +326,13 @@ export class ProjektDienst extends KatalogDienst {
     return this.speichereStand(id, { lv: this.mitFreigaben({ ...s, lv: { titel, offen, geloescht, grundlage: this.grundlage(r, s) } }).lv });
   }
 
+  /** Vergleicht das LV mit dem, was die heutigen Angaben verlangen. Auch von Hand gelöschte Positionen gelten als fehlend. */
+  protected abgleich(s: Stand): { fehlt: string[]; ueberzaehlig: Set<string> } {
+    if (!s.lv || !s.haltungen.length) return { fehlt: [], ueberzaehlig: new Set() };
+    const { bedarf } = berechne(this.regelwerk(), s.antworten, s.haltungen), soll = new Set(bedarf.map((b) => b.id)), alle = s.lv.titel.flatMap((t) => t.positionen), ist = new Set(alle.map((p) => p.id));
+    return { fehlt: bedarf.filter((b) => !ist.has(b.id)).map((b) => [erzeugeKurztext(b), b.los].filter(Boolean).join(', ')), ueberzaehlig: new Set(alle.filter((p) => p.leistung !== null && !soll.has(p.id)).map((p) => p.id)) };
+  }
+
   /** Rechenweg passend zum gespeicherten LV, auch wenn Angaben inzwischen geändert wurden. */
   nachweis(id: number, position: string): Nachweis[] {
     const g = this.stand(id).lv?.grundlage;
@@ -338,7 +345,7 @@ export class ProjektDienst extends KatalogDienst {
     return new Map(g ? berechne(this.mitWerten(g.werte, g.tiefenstufen), g.antworten, g.haltungen).bedarf.map((b) => [b.id, b.nachweis]) : []);
   }
 
-  private aenderePosition(id: number, position: string, f: (p: LvPosition) => LvPosition | null): ProjektDetail {
+  protected aenderePosition(id: number, position: string, f: (p: LvPosition) => LvPosition | null): ProjektDetail {
     const lv = this.stand(id).lv;
     if (!lv) throw new Datenfehler('Das LV ist nicht mehr vorhanden.');
     return this.speichereStand(id, { lv: { ...lv, titel: lv.titel.map((t) => ({ ...t, positionen: t.positionen.flatMap((p) => { if (p.id !== position) return [p]; const n = f(p); return n ? [n] : []; }) })) } });
@@ -353,7 +360,7 @@ export class ProjektDienst extends KatalogDienst {
       const h = p.herkunft, zurueck: Alternative[] = h ? [{ id: h.id, name: p.kurztext, lv: h.lv, oz: h.oz, preisstand: h.preisstand, ep: h.ep, hinweis: 'zuvor gewählt' }] : [];
       const mengenhinweise = p.hinweise.filter((x) => x.startsWith('Menge fehlt'));
       return this.schliessePreisluecke({
-        ...p, ...q, preisAnnahme: false, textGeprueft: false, hinweise: [...mengenhinweise, ...(w?.hinweis && w.hinweis !== 'zuvor gewählt' ? [`Abweichung: ${w.hinweis}.`] : []), ...q.hinweise], grund: `${p.grund.split('. ')[0]!.replace(/\.$/, '')}. Quellposition von Hand gewählt.`,
+        ...p, ...q, preisAnnahme: false, textGeprueft: false, kiText: false, hinweise: [...mengenhinweise, ...(w?.hinweis && w.hinweis !== 'zuvor gewählt' ? [`Abweichung: ${w.hinweis}.`] : []), ...q.hinweise], grund: `${p.grund.split('. ')[0]!.replace(/\.$/, '')}. Quellposition von Hand gewählt.`,
         hand: [...new Set([...p.hand.filter((x) => x !== 'text' && x !== 'ep'), 'quelle' as const])], alternativen: [...p.alternativen.filter((a) => a.id !== quelle), ...zurueck].slice(-3),
       }, b, this.preisstufen());
     });

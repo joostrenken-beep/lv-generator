@@ -11,7 +11,7 @@ async function bisAusgabe(page: Page) {
   await page.getByRole('button', { name: 'Beispielmaßnahme anlegen' }).click();
   await page.getByRole('button', { name: 'LV erstellen' }).click();
   await page.getByRole('link', { name: /Ausgeben als X83/ }).click();
-  await expect(page.getByRole('heading', { name: 'Prüfung der Ausschreibung' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Prüfbericht' })).toBeVisible();
 }
 
 test('Ausgabe: erst prüfen, dann X83, Word, PDF und Excel', async ({ page }) => {

@@ -9,7 +9,7 @@ Oberfläche, Ausgaben, Fehlermeldungen und Bezeichner im Code sind deutsch. Zahl
 
 - **Keine echten Daten.** Nur mit erfundenen LVs aus `src/beispiel/` entwickeln und testen. Echte LVs,
   Sicherungen oder Datenbanken nie lesen und nie einchecken. Das Repository ist öffentlich.
-- **Keine Cloud-KI, keine fremden Server.** Einzige KI ist später Microsoft Copilot über die Zwischenablage.
+- **Keine Cloud-KI, keine fremden Server.** Einzige KI ist Microsoft Copilot über die Zwischenablage (Copilot-Brücke).
   CSP und Sperre in `src/netzsperre.ts` nicht lockern; jeder neue Worker importiert sie zuerst.
 - **Ohne KI voll nutzbar.** Alles funktioniert regelbasiert.
 - **Nichts erfinden.** Positionen stammen aus einem Quell-LV oder sind als „neu, Text prüfen“ markiert. Fehlt
@@ -64,7 +64,14 @@ Oberfläche, Ausgaben, Fehlermeldungen und Bezeichner im Code sind deutsch. Zahl
   gekennzeichnet. `pruefung.ts` sperrt X83/Word/PDF bei fehlenden Angaben, ungeprüften neuen Texten, Bieter- und Quellnamen und
   Geldbeträgen. Jede X83 wird vor der Ausgabe zurückgelesen und verglichen. `tests/unit/ausgabe.test.ts` durchsucht alle
   Dateien samt Metadaten nach eingeschleusten Kennwerten; neue interne Felder dort ergänzen. Word und PDF erst bei Bedarf laden.
-- `src/speicher/` `dienst.ts`, `katalog.ts`, `projekt.ts` und `ausgabe.ts` sind die einzigen Stellen mit SQL. Läuft in `worker.ts`; die Oberfläche nutzt `client.ts`.
+  Prüfbericht: Regeln in `regeln/pruefung.yaml` (Status „fachlich zu prüfen“), Textmuster in `fundstellen.ts`. Hinweise sperren nichts; der Nutzer
+  hakt sie ab (`Stand.gesehen`, gilt nur für Text und Stellen genau dieses Befunds). Normverweise gelten erst nach Freigabe durch den Nutzer.
+- `src/kern/copilot/` Copilot-Brücke: `tarnung.ts` (Platzhalter), `bruecke.ts` (Anfrage, Antwort prüfen, Vergleich). `KiKanal` ist die Schnittstelle für eine
+  spätere, von der IT freigegebene Anbindung; umgesetzt ist nur die Zwischenablage. In die Anfrage nur aufnehmen, was `Material` vorsieht: keine Preise, Mengen,
+  Quellen, Schachtnamen, Freitextantworten. Neue Datenfelder mit Namen in `bekannte()` (`src/speicher/copilot.ts`) ergänzen und im Test `copilot.test.ts` einschleusen.
+  Übernommene Texte tragen `kiText`, sind immer neu zu bestätigen und intern als „KI-Text“ markiert, nie in X83, Word oder PDF.
+- `src/kern/anleitung.ts` Kurzanleitung für App und PDF, höchstens zwei Seiten (Test). Bei geänderter Bedienung anpassen.
+- `src/speicher/` `dienst.ts`, `katalog.ts`, `projekt.ts`, `ausgabe.ts` und `copilot.ts` sind die einzigen Stellen mit SQL. Läuft in `worker.ts`; die Oberfläche nutzt `client.ts`.
   Ablage: SQLite im privaten Dateisystem des Browsers (OPFS), nur ein Tab gleichzeitig.
 - `src/ui/` React ohne weitere Bibliotheken, Navigation über den URL-Hash.
 - `src/beispiel/generator.ts` rechnet Summen absichtlich unabhängig vom Rechenkern (BigInt in Cent).
@@ -82,5 +89,5 @@ Annahmen beim Lesen: Bedeutung von `ALNGroupNo`/`ALNSerNo` (Grund-/Alternativpos
 ## Etappen
 
 1. Grundgerüst und GAEB-Import (umgesetzt, Abnahme offen) · 2. Datenbank, Suche, Preise (umgesetzt, Abnahme offen) · 3. Dialog, Plan und LV offene Bauweise (umgesetzt mit Annahmen, Abnahme offen) ·
-4. Export (umgesetzt, Abnahme offen) · 5. Sanierung (umgesetzt mit Annahmen, Abnahme offen) · 6. PDF-Import (vorgezogen, umgesetzt, Abnahme offen) · 7. Copilot-Brücke, Prüfbericht, Anleitung.
+4. Export (umgesetzt, Abnahme offen) · 5. Sanierung (umgesetzt mit Annahmen, Abnahme offen) · 6. PDF-Import (vorgezogen, umgesetzt, Abnahme offen) · 7. Copilot-Brücke, Prüfbericht, Anleitung (umgesetzt, Abnahme offen).
 Nach jeder Etappe Tests zeigen und auf Freigabe warten.

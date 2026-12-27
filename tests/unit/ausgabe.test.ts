@@ -215,7 +215,7 @@ describe('Excel, intern', () => {
   it('ist auf jedem Blatt als intern gekennzeichnet und geht auch mit ungeprüften Texten', () => {
     const e = d.excel(id), teile = unzipSync(e.bytes), b = Object.keys(teile).filter((n) => n.includes('worksheets/'));
     expect(e.name).toMatch(/^INTERN_/);
-    expect(b).toHaveLength(6);
+    expect(b).toHaveLength(7);
     for (const n of b) { expect(strFromU8(teile[n]!)).toContain('INTERN, VERTRAULICH: enthält Preise'); expect(strFromU8(teile[n]!)).toContain('&amp;BINTERN'); }
   });
   it('Summen stimmen mit der App überein, Umsatzsteuer von Hand nachgerechnet', () => {

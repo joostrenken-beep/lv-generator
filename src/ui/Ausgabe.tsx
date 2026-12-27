@@ -6,6 +6,7 @@ import type { ProjektDetail } from '../speicher/projekt.ts';
 import { Langtext } from './Entwurf.tsx';
 import { anzahl, fehlertext, gibAus, useDaten } from './hilfen.ts';
 import { Eingabe, type Setze } from './Projekt.tsx';
+import { Hinweise } from './Pruefbericht.tsx';
 import { Hinweis, Knopf } from './teile.tsx';
 
 type Speichere = (s: Partial<Stand>) => Promise<string | null>;
@@ -13,11 +14,11 @@ interface Fertig { name: string; bytes: Uint8Array<ArrayBuffer>; typ: string; in
 
 export function Ausgabe({ d, setze: fuehreAus, speichere }: { d: ProjektDetail; setze: Setze; speichere: Speichere }) {
   const lv = d.stand.lv, a = { ...ANGABEN_LEER, ...d.stand.ausgabe };
-  const { wert: befunde, fehler: pruefFehler } = useDaten(() => dienst.pruefeAusgabe(d.id), [d]);
+  const { wert: befunde, fehler: pruefFehler, neu: pruefeNeu } = useDaten(() => dienst.pruefeAusgabe(d.id), [d]);
   const { wert: quellen } = useDaten(() => dienst.vorbemerkungen(), []);
   const [fertig, setFertig] = useState<Fertig | null>(null), [fehler, setFehler] = useState('');
   if (!lv) return <><h2>Ausgeben</h2><p>Es ist noch kein LV vorhanden.</p><a className="knopf haupt" href={`#/projekt/${d.id}`}>Zur Maßnahme</a></>;
-  const setze = (n: Partial<Ausgabeangaben>) => { setFertig(null); return speichere({ ausgabe: { ...a, ...n } }); };
+  const setze = (n: Partial<Ausgabeangaben>) => { setFertig(null); return speichere({ ausgabe: { ...a, ...n, ...(n.vorbemerkungen === '' && { kiVorbemerkungen: false }) } }); };
   const aendere = (p: LvPosition) => { setFertig(null); return speichere({ lv: { ...lv, titel: lv.titel.map((t) => ({ ...t, positionen: t.positionen.map((x) => (x.id === p.id ? p : x)) })) } }); };
   const sperren = befunde?.filter((b) => b.art === 'sperre') ?? [], warnungen = befunde?.filter((b) => b.art === 'warnung') ?? [], zu = !befunde || sperren.length > 0;
   // Alle Positionen, die eine Sperre auslösen, mit ihren Gründen. So lässt sich jede hier klären.
@@ -54,15 +55,18 @@ export function Ausgabe({ d, setze: fuehreAus, speichere }: { d: ProjektDetail; 
           <Eingabe name="Strasse" label="Straße und Hausnummer" wert={a.strasse} setze={(w) => setze({ strasse: w })} />
           <Eingabe name="Plz" label="Postleitzahl" wert={a.plz} setze={(w) => setze({ plz: w })} />
           <Eingabe name="Sitz" label="Ort des Auftraggebers" wert={a.sitz} setze={(w) => setze({ sitz: w })} />
+          {a.kiVorbemerkungen && a.vorbemerkungen && <p><span className="marke warnung">KI-Text</span> Die Vorbemerkungen enthalten Text von Copilot.</p>}
           <Langtext key={a.vorbemerkungen} name="Vorbemerkungen" wert={a.vorbemerkungen} setze={(w) => setze({ vorbemerkungen: w })} />
           {!!quellen?.length && <label>Vorbemerkungen aus einem Quell-LV anfügen<select value="" onChange={(e) => { const q = quellen.find((x) => x.id === Number(e.target.value)); if (q) void setze({ vorbemerkungen: [a.vorbemerkungen, q.text].filter(Boolean).join('\n\n') }); }}><option value="">Bitte wählen</option>{quellen.map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}</select></label>}
         </div></section>
 
-      <section className="karte"><h3>Prüfung der Ausschreibung</h3>
+      <section className="karte"><h3>Prüfbericht</h3>
+        <p>Das LV ist ein Entwurf. Die App findet nur, was sich nach festen Regeln erkennen lässt. Die fachliche und vergaberechtliche Prüfung bleibt bei Ihnen.</p>
         {pruefFehler && <Hinweis art="fehler">{pruefFehler}</Hinweis>}
         {!befunde ? <p className="laden">Das LV wird geprüft …</p> : <>
           {sperren.length > 0 && <Hinweis art="fehler"><p><b>Vor der Ausgabe zu klären</b></p><ul>{sperren.map((b) => <Punkt key={b.text} {...b} />)}</ul>{klaeren.some(({ p }) => p.neu && !p.textGeprueft) && <p>Langtexte neuer Positionen entstehen automatisch aus Vorlagen. Jeder neue Text braucht eine eigene Bestätigung. Ein bestätigter Preis genügt dafür nicht.</p>}{klaeren.some(({ p }) => p.neu && !p.textGeprueft) && <p>Mit „Text und Vorlage sind geprüft“ gilt die Vorlage künftig in allen LVs als bestätigt. <a href="#/mehr">Vorlagen bearbeiten</a></p>}</Hinweis>}
-          {warnungen.length > 0 && <Hinweis art="warnung"><p><b>Bitte ansehen</b></p><ul>{warnungen.map((b) => <Punkt key={b.text} {...b} />)}</ul></Hinweis>}
+          {warnungen.length > 0 && <Hinweise liste={warnungen} gesehen={d.stand.gesehen ?? []} setze={(gesehen) => speichere({ gesehen })} neu={pruefeNeu} />}
+          {lv.offen.length > 0 && <details><summary className="auf">{anzahl(lv.offen.length, 'offener Punkt', 'offene Punkte')} aus der Berechnung</summary><ul>{lv.offen.map((o) => <li key={o.text}>{OFFEN[o.art]}: {o.text}</li>)}</ul></details>}
           {!befunde.length && <Hinweis art="gut">Keine Auffälligkeiten gefunden.</Hinweis>}</>}
         {klaeren.length > 0 && <details><summary className="auf">{anzahl(klaeren.length, 'Position', 'Positionen')} hier klären</summary>
           {klaeren.map(({ oz, p, gruende }) => <div className="regelwert klaeren" key={p.id}><p className="oz">{oz}</p><ul>{gruende.map((g) => <li key={g}>{g}</li>)}</ul><div className="formular">
@@ -70,6 +74,7 @@ export function Ausgabe({ d, setze: fuehreAus, speichere }: { d: ProjektDetail; 
             <Langtext key={p.langtext} name="Langtext" wert={p.langtext} setze={(w) => mitHand(p, 'text', { langtext: w })} />
             <div className="paar"><Eingabe name="Menge" label="Menge" zahl wert={p.menge ?? ''} setze={(w) => mitHand(p, 'menge', { menge: w || null, hinweise: p.hinweise.filter((h) => !h.startsWith('Menge fehlt')) })} />
               <Eingabe name="Einheit" label="Einheit" wert={p.einheit} setze={(w) => mitHand(p, 'text', { einheit: w })} /></div>
+            {p.kiText && <p><span className="marke warnung">KI-Text</span> Der Langtext stammt von Copilot.</p>}
             {p.neu && !p.textGeprueft && <Knopf aktion={() => aendere({ ...p, textGeprueft: true })}>Text ist geprüft</Knopf>}
             {p.neu && !p.textGeprueft && p.leistung !== null && !p.hand.includes('text') && <Knopf aktion={async () => { setFertig(null); setFehler(await fuehreAus(() => dienst.gibVorlageFrei(d.id, p.id)) ?? ''); }}>Text und Vorlage sind geprüft</Knopf>}</div></div>)}</details>}
         <a href={`#/projekt/${d.id}/lv`}>Positionen im LV ändern</a></section>
@@ -81,7 +86,7 @@ export function Ausgabe({ d, setze: fuehreAus, speichere }: { d: ProjektDetail; 
         {ergebnis(false)}</section>
 
       <section className="karte"><h3>Intern mit Preisen</h3>
-        <p>Excel mit Formeln, Preisherkunft, Rechenwegen und offenen Punkten. <b>Vertraulich, nicht weitergeben.</b></p>
+        <p>Excel mit Formeln, Preisherkunft, Rechenwegen, offenen Punkten und Prüfbericht. <b>Vertraulich, nicht weitergeben.</b></p>
         <div className="formular"><Eingabe name="Umsatzsteuer" label="Umsatzsteuer (%)" zahl pruefe={(t) => (Number(t.replace(',', '.')) > 100 ? 'Mehr als 100 % ist nicht möglich' : null)} wert={a.ust} setze={(w) => setze({ ust: w || ANGABEN_LEER.ust })} /></div>
         <Knopf aktion={excel}>Excel erstellen</Knopf>
         {ergebnis(true)}</section>
@@ -91,5 +96,7 @@ export function Ausgabe({ d, setze: fuehreAus, speichere }: { d: ProjektDetail; 
   );
 }
 
+const OFFEN = { unbekannt: 'Noch unbekannt', annahme: 'Annahme', hinweis: 'Hinweis' };
 const ZEIGE = 8;
-const Punkt = ({ text, oz }: { text: string; oz: string[] }) => <li>{text}{oz.length > 1 && ` (${oz.length} Stellen)`}{oz.length > 0 && `: ${oz.slice(0, ZEIGE).join(', ')}${oz.length > ZEIGE ? ` und ${oz.length - ZEIGE} weitere` : ''}`}</li>;
+const Punkt = ({ text, oz }: { text: string; oz: string[] }) => <li><Stelle text={text} oz={oz} /></li>;
+export const Stelle = ({ text, oz }: { text: string; oz: string[] }) => <>{text}{oz.length > 1 && ` (${oz.length} Stellen)`}{oz.length > 0 && `: ${oz.slice(0, ZEIGE).join(', ')}${oz.length > ZEIGE ? ` und ${oz.length - ZEIGE} weitere` : ''}`}</>;

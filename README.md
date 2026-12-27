@@ -6,10 +6,15 @@ Prüfansicht kontrolliert; Scans ohne Textebene werden abgelehnt. Positionen las
 zusammenfassen und preislich auswerten. Neue LVs für offene Bauweise, Kanalsanierung oder beides zusammen entstehen aus Plan oder Haltungsliste und geführten
 Fragen; die Rechenwerte sind Annahmen und fachlich zu prüfen. Ausgabe als GAEB X83, Word und PDF ohne Preise
 sowie als interne Excel-Datei mit Preisen, Formeln und Herkunft. Neue Positionen ohne Quelle erhalten einen Langtext
-aus `regeln/langtexte.yaml`, der zu bestätigen ist. Vorlagen lassen sich in der App ändern und freigeben. Weitere Etappe: Prüfbericht.
+aus `regeln/langtexte.yaml`, der zu bestätigen ist. Vorlagen lassen sich in der App ändern und freigeben.
+
+Ein Prüfbericht nennt vor der Ausgabe fehlende Angaben, Widersprüche, Reste aus alten Projekten, Produktnamen und
+nicht freigegebene Normverweise. Über die freiwillige Copilot-Brücke lassen sich Texte per Zwischenablage formulieren: Die App ersetzt
+Namen, Orte und Beträge durch Platzhalter, zeigt den ganzen Text und übernimmt Antworten nur nach Bestätigung.
+Eine Kurzanleitung steht in der App unter „Mehr“.
 
 **Datenschutz:** LVs, Preise und Projekte bleiben auf dem Gerät. Die App verbindet sich mit keinem anderen Server und
-nutzt keine KI. Dieses Repository ist öffentlich und enthält ausschließlich erfundene Beispieldaten. Bitte niemals echte
+nutzt selbst keine KI. Dieses Repository ist öffentlich und enthält ausschließlich erfundene Beispieldaten. Bitte niemals echte
 LVs hochladen, auch nicht in Issues.
 
 ## Auf dem Handy installieren
