@@ -36,6 +36,18 @@ export const gehe = (pfad: string) => { location.hash = pfad; };
 
 export const leseDatei = async (f: File) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
 
+/**
+ * Auf dem Handy behält ein Textfeld den Fokus, wenn man einen Knopf oder ein Häkchen antippt. Es würde dann erst nach
+ * der Aktion speichern oder gar nicht. Deshalb vor jedem Antippen außerhalb des Felds den Fokus lösen.
+ */
+export function speichereVorAntippen(): void {
+  document.addEventListener('pointerup', (e) => {
+    const feld = document.activeElement, ziel = e.target;
+    if (!(feld instanceof HTMLInputElement || feld instanceof HTMLTextAreaElement) || !(ziel instanceof Element)) return;
+    if (ziel !== feld && ziel.closest('button, a, summary, label, input, select, textarea') && !ziel.closest('label')?.contains(feld)) feld.blur();
+  }, true);
+}
+
 /** Teilen-Dialog, wo möglich, sonst Download. */
 export async function gibAus(name: string, inhalt: Uint8Array<ArrayBuffer>, typ = 'application/octet-stream'): Promise<'geteilt' | 'geladen' | 'abgebrochen'> {
   const datei = new File([inhalt], name, { type: typ });

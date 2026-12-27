@@ -111,7 +111,7 @@ function Position({ d, oz, p, setze, aendere, entferne, verschiebe, inTitel, tit
   inTitel: (id: string) => Promise<unknown>; titel: LvTitel[]; aktuell: string; erste: boolean; letzte: boolean;
 }) {
   const [auf, setAuf] = useState(false), [weg, setWeg] = useState<Nachweis[] | null>(null), [fehler, setFehler] = useState('');
-  const hand = (f: HandFeld, n: Partial<LvPosition>) => aendere({ ...p, ...n, hand: [...new Set([...p.hand, f])], ...(f === 'text' && { textGeprueft: false }) });
+  const hand = (f: HandFeld, n: Partial<LvPosition>) => aendere({ ...p, ...n, hand: [...new Set([...p.hand, f])] });
   const gp = p.menge !== null && p.ep !== null ? rundeGeld(new Dez(p.menge).times(p.ep)).toFixed(2) : null;
   return (
     <details className="position" open={auf} onToggle={(e) => { if (e.target === e.currentTarget) setAuf(e.currentTarget.open); }}>

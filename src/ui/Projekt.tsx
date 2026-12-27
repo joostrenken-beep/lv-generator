@@ -45,7 +45,7 @@ export function ProjektAnsicht({ id, teil, nr }: { id: number; teil: string; nr:
   const { wert: fragen } = useDaten(() => dienst.fragen(), []);
   useEffect(() => { dienst.projekt(id).then(setD, (e) => setFehler(fehlertext(e))); }, [id]);
   /** Führt eine Änderung aus und übernimmt den neuen Stand. Rückgabe: Fehlertext oder null. */
-  const lauf = useRef(0);
+  const lauf = useRef(0), [nichtGespeichert, setNichtGespeichert] = useState('');
   const setze: Setze = async (f) => {
     const n = ++lauf.current;
     try {
@@ -61,13 +61,13 @@ export function ProjektAnsicht({ id, teil, nr }: { id: number; teil: string; nr:
   /** Zeigt die Änderung sofort, damit eine schnelle zweite Eingabe auf ihr aufbaut und sie nicht überschreibt. */
   const speichere = (s: Partial<Stand>) => {
     setD((x) => x && { ...x, stand: { ...x.stand, ...s } });
-    return setze(() => dienst.speichereStand(id, s));
+    return setze(() => dienst.speichereStand(id, s)).then((f) => { setNichtGespeichert(f ?? ''); return f; });
   };
   if (fehler) return <><a className="zurueck" href="#/neu">Alle Maßnahmen</a><Hinweis art="fehler">{fehler}</Hinweis></>;
   if (!d || !fragen) return <p className="laden">Maßnahme wird geladen …</p>;
   const zurueck = <div className="zeile"><a className="zurueck" href={teil ? `#/projekt/${id}` : '#/neu'}>{teil ? d.name : 'Alle Maßnahmen'}</a>
     {d.rueckgaengig && <Knopf art="text" aktion={() => setze(() => dienst.macheRueckgaengig(id))}>Rückgängig</Knopf>}</div>;
-  return <>{zurueck}{teil === 'fragen' ? <Fragen d={d} fragen={fragen} nr={nr} speichere={speichere} />
+  return <>{zurueck}{nichtGespeichert && <div className="oben"><Hinweis art="fehler">Die letzte Änderung wurde nicht gespeichert: {nichtGespeichert}</Hinweis></div>}{teil === 'fragen' ? <Fragen d={d} fragen={fragen} nr={nr} speichere={speichere} />
     : teil === 'haltungen' ? <Haltungen d={d} speichere={speichere} />
     : teil === 'plan' ? <Suspense fallback={<p className="laden">Plan wird geladen …</p>}><Planbild d={d} setze={setze} speichere={speichere} /></Suspense>
     : teil === 'ausgabe' ? <Ausgabe d={d} speichere={speichere} />

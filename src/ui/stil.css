@@ -183,3 +183,5 @@ a.knopf { text-decoration: none; }
 .planblatt .anschluss { stroke: #7a4b00; fill: #f6cc7c; }
 .planblatt text { fill: #17262b; stroke: #fff; paint-order: stroke; font-weight: 700; }
 @media (max-width: 420px) { nav a { padding-inline: .1rem; font-size: .875rem; } }
+
+.oben { position: sticky; top: 0; z-index: 5; }

@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { dienst } from '../speicher/client.ts';
 import { Detail } from './Detail.tsx';
-import { useDaten, usePfad } from './hilfen.ts';
+import { speichereVorAntippen, useDaten, usePfad } from './hilfen.ts';
 import { Import } from './Import.tsx';
 import { Katalogposition } from './Katalog.tsx';
 import { Gruppen, Suche } from './Suche.tsx';
@@ -44,4 +44,5 @@ function App() {
   );
 }
 
+speichereVorAntippen();
 createRoot(document.getElementById('app')!).render(<StrictMode><App /></StrictMode>);

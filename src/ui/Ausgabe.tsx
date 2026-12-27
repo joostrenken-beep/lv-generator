@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { type Ausgabeangaben, ANGABEN_LEER, mitOz } from '../kern/ausgabe/modell.ts';
-import type { LvPosition, Stand } from '../kern/lv/stand.ts';
+import type { HandFeld, LvPosition, Stand } from '../kern/lv/stand.ts';
 import { dienst } from '../speicher/client.ts';
 import type { ProjektDetail } from '../speicher/projekt.ts';
 import { Langtext } from './Entwurf.tsx';
@@ -20,7 +20,9 @@ export function Ausgabe({ d, speichere }: { d: ProjektDetail; speichere: Speiche
   const setze = (n: Partial<Ausgabeangaben>) => { setFertig(null); return speichere({ ausgabe: { ...a, ...n } }); };
   const aendere = (p: LvPosition) => { setFertig(null); return speichere({ lv: { ...lv, titel: lv.titel.map((t) => ({ ...t, positionen: t.positionen.map((x) => (x.id === p.id ? p : x)) })) } }); };
   const sperren = befunde?.filter((b) => b.art === 'sperre') ?? [], warnungen = befunde?.filter((b) => b.art === 'warnung') ?? [], zu = !befunde || sperren.length > 0;
-  const neu = mitOz(d.stand).filter(({ p }) => p.neu && !p.textGeprueft);
+  // Alle Positionen, die eine Sperre auslösen, mit ihren Gründen. So lässt sich jede hier klären.
+  const klaeren = mitOz(d.stand).map((x) => ({ ...x, gruende: sperren.filter((b) => b.oz.includes(x.oz)).map((b) => b.text) })).filter((x) => x.gruende.length);
+  const mitHand = (p: LvPosition, f: HandFeld, n: Partial<LvPosition>) => aendere({ ...p, ...n, hand: [...new Set([...p.hand, f])] });
   const mache = (f: () => Promise<Fertig>) => async () => { setFehler(''); setFertig(null); try { setFertig(await f()); } catch (e) { setFehler(fehlertext(e)); } };
 
   const x83 = mache(async () => {
@@ -59,14 +61,16 @@ export function Ausgabe({ d, speichere }: { d: ProjektDetail; speichere: Speiche
       <section className="karte"><h3>Prüfung der Ausschreibung</h3>
         {pruefFehler && <Hinweis art="fehler">{pruefFehler}</Hinweis>}
         {!befunde ? <p className="laden">Das LV wird geprüft …</p> : <>
-          {sperren.length > 0 && <Hinweis art="fehler"><p><b>Vor der Ausgabe zu klären</b></p><ul>{sperren.map((b) => <Punkt key={b.text} {...b} />)}</ul></Hinweis>}
+          {sperren.length > 0 && <Hinweis art="fehler"><p><b>Vor der Ausgabe zu klären</b></p><ul>{sperren.map((b) => <Punkt key={b.text} {...b} />)}</ul>{klaeren.some(({ p }) => p.neu && !p.textGeprueft) && <p>Jeder neue Text braucht eine eigene Bestätigung. Ein bestätigter Preis genügt dafür nicht.</p>}</Hinweis>}
           {warnungen.length > 0 && <Hinweis art="warnung"><p><b>Bitte ansehen</b></p><ul>{warnungen.map((b) => <Punkt key={b.text} {...b} />)}</ul></Hinweis>}
           {!befunde.length && <Hinweis art="gut">Keine Auffälligkeiten gefunden.</Hinweis>}</>}
-        {neu.length > 0 && <details><summary className="auf">{anzahl(neu.length, 'neuen Text', 'neue Texte')} prüfen</summary>
-          {neu.map(({ oz, p }) => <div className="regelwert neutext" key={p.id}><p className="oz">{oz}</p><div className="formular">
-            <Eingabe name="Kurztext" label="Kurztext" wert={p.kurztext} setze={(w) => aendere({ ...p, kurztext: w, hand: [...new Set([...p.hand, 'text' as const])] })} />
-            <Langtext key={p.langtext} name="Langtext" wert={p.langtext} setze={(w) => aendere({ ...p, langtext: w, hand: [...new Set([...p.hand, 'text' as const])] })} />
-            <Knopf aktion={() => aendere({ ...p, textGeprueft: true })}>Text ist geprüft</Knopf></div></div>)}</details>}
+        {klaeren.length > 0 && <details><summary className="auf">{anzahl(klaeren.length, 'Position', 'Positionen')} hier klären</summary>
+          {klaeren.map(({ oz, p, gruende }) => <div className="regelwert klaeren" key={p.id}><p className="oz">{oz}</p><ul>{gruende.map((g) => <li key={g}>{g}</li>)}</ul><div className="formular">
+            <Eingabe name="Kurztext" label="Kurztext" wert={p.kurztext} setze={(w) => mitHand(p, 'text', { kurztext: w })} />
+            <Langtext key={p.langtext} name="Langtext" wert={p.langtext} setze={(w) => mitHand(p, 'text', { langtext: w })} />
+            <div className="paar"><Eingabe name="Menge" label="Menge" zahl wert={p.menge ?? ''} setze={(w) => mitHand(p, 'menge', { menge: w || null, hinweise: p.hinweise.filter((h) => !h.startsWith('Menge fehlt')) })} />
+              <Eingabe name="Einheit" label="Einheit" wert={p.einheit} setze={(w) => mitHand(p, 'text', { einheit: w })} /></div>
+            {p.neu && !p.textGeprueft && <Knopf aktion={() => aendere({ ...p, textGeprueft: true })}>Text ist geprüft</Knopf>}</div></div>)}</details>}
         <a href={`#/projekt/${d.id}/lv`}>Positionen im LV ändern</a></section>
 
       <section className="karte"><h3>Ausschreibung ohne Preise</h3>
@@ -87,4 +91,4 @@ export function Ausgabe({ d, speichere }: { d: ProjektDetail; speichere: Speiche
 }
 
 const ZEIGE = 8;
-const Punkt = ({ text, oz }: { text: string; oz: string[] }) => <li>{text}{oz.length > 0 && `: ${oz.slice(0, ZEIGE).join(', ')}${oz.length > ZEIGE ? ` und ${oz.length - ZEIGE} weitere` : ''}`}</li>;
+const Punkt = ({ text, oz }: { text: string; oz: string[] }) => <li>{text}{oz.length > 1 && ` (${oz.length} Stellen)`}{oz.length > 0 && `: ${oz.slice(0, ZEIGE).join(', ')}${oz.length > ZEIGE ? ` und ${oz.length - ZEIGE} weitere` : ''}`}</li>;

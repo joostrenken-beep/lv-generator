@@ -21,7 +21,7 @@ test('Ausgabe: erst prüfen, dann X83, Word, PDF und Excel', async ({ page }) =>
   page.on('console', (m) => { if (m.type() === 'error') fehler.push(m.text()); });
   await bisAusgabe(page);
   const x83 = page.getByRole('button', { name: 'GAEB X83' });
-  await expect(page.getByText('Neuer Text ist noch nicht geprüft')).toBeVisible();
+  await expect(page.getByText('Neuer Text ist noch nicht geprüft (22 Stellen)')).toBeVisible();
   await expect(x83).toBeDisabled();
 
   await page.getByLabel('Vergabe- oder LV-Nummer').fill('V-2026-01');
@@ -38,11 +38,11 @@ test('Ausgabe: erst prüfen, dann X83, Word, PDF und Excel', async ({ page }) =>
   await expect(page.getByRole('textbox', { name: 'Vorbemerkungen', exact: true })).toHaveValue(/Trennsystem/);
   await expect(page.getByText('Der Bietername')).toHaveCount(0);
 
-  await page.getByText('22 neue Texte prüfen').click();
+  await page.getByText('22 Positionen hier klären').click();
   if (BILDER) await page.screenshot({ path: `${BILDER}/e4-pruefung.png`, fullPage: true });
   for (let n = 22; n > 0; n--) {
-    await expect(page.locator('.neutext')).toHaveCount(n);
-    await page.locator('.neutext').first().getByRole('button', { name: 'Text ist geprüft' }).click();
+    await expect(page.locator('.klaeren')).toHaveCount(n);
+    await page.locator('.klaeren').first().getByRole('button', { name: 'Text ist geprüft' }).click();
   }
   await expect(x83).toBeEnabled();
 
@@ -89,4 +89,66 @@ test('Ausgabe passt auf schmale Geräte', async ({ page }) => {
   await bisAusgabe(page);
   for (const s of await page.locator('main details:not([open]) > summary').all()) await s.click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+/** Handy-Verhalten: Antippen von Knopf, Häkchen oder Link nimmt dem Textfeld nicht den Fokus. */
+const fokusBleibt = (page: Page) => page.addInitScript(() => document.addEventListener('mousedown', (e) => { if (!(e.target as Element).closest('input:not([type=checkbox]), textarea, select')) e.preventDefault(); }, true));
+
+test('Text ändern und bestätigen, ohne das Feld zu verlassen: beides bleibt erhalten', async ({ page }) => {
+  await fokusBleibt(page);
+  await bisAusgabe(page);
+  await page.getByText('22 Positionen hier klären').click();
+  const karte = page.locator('.klaeren').first();
+  await karte.getByLabel('Langtext').fill('Eigener Text eins');
+  await karte.getByRole('button', { name: 'Text ist geprüft' }).click();
+  await expect(page.locator('.klaeren')).toHaveCount(21);
+
+  // Dieselbe Position im LV: Text steht da, Häkchen ist gesetzt und bleibt es nach einer weiteren Änderung.
+  await page.getByRole('link', { name: 'Positionen im LV ändern' }).click();
+  await page.locator('details.gliederung > summary').first().click();
+  const p = page.locator('details.position').nth(1);
+  await p.locator('> summary').click();
+  await p.getByText('Texte', { exact: true }).click();
+  await expect(p.getByLabel('Langtext')).toHaveValue('Eigener Text eins');
+  const haken = p.getByLabel('Text geprüft');
+  await expect(haken).toBeChecked();
+  await haken.click();
+  await expect(haken).not.toBeChecked();
+  await p.getByLabel('Langtext').fill('Eigener Text zwei');
+  await haken.click();
+  await p.getByLabel('Kurztext').focus();
+  await expect(haken).toBeChecked();
+  await p.getByLabel('Kurztext').fill('Eigener Kurztext');
+  await page.getByRole('link', { name: /Ausgeben als X83/ }).click();
+  await expect(page.getByText('21 Positionen hier klären')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('21 Positionen hier klären')).toBeVisible();
+});
+
+test('jede Sperre einer Position lässt sich auf der Ausgabeseite klären', async ({ page }) => {
+  await fokusBleibt(page);
+  await bisAusgabe(page);
+  await page.getByRole('link', { name: 'Positionen im LV ändern' }).click();
+  await page.locator('details.gliederung > summary').first().click();
+  await page.getByRole('button', { name: 'Position hinzufügen' }).first().click();
+  await page.getByRole('button', { name: 'Leere Position' }).click();
+  await page.getByRole('link', { name: /Ausgeben als X83/ }).click();
+  await page.getByText('23 Positionen hier klären').click();
+  const k = page.locator('.klaeren').filter({ hasText: 'Menge fehlt' });
+  await expect(k).toContainText('Kurztext fehlt');
+  await k.getByLabel('Einheit').fill('Stück');
+  await k.getByLabel('Menge').fill('2,5');
+  const neu = page.locator('.klaeren').filter({ hasText: 'mehr als vier Zeichen' });
+  await neu.getByLabel('Kurztext').fill('Eigene Leistung');
+  await neu.getByLabel('Einheit').fill('St');
+  await page.getByText('Prüfung der Ausschreibung').click();
+  await expect(page.getByText('mehr als vier Zeichen')).toHaveCount(0);
+  await expect(page.getByText('Menge fehlt')).toHaveCount(0);
+  for (let n = 23; n > 0; n--) {
+    await expect(page.locator('.klaeren')).toHaveCount(n);
+    await page.locator('.klaeren').first().getByRole('button', { name: 'Text ist geprüft' }).click();
+  }
+  await expect(page.getByText('Vor der Ausgabe zu klären')).toHaveCount(0);
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  await expect(page.getByText('LV_Beispiel_Kanalbau_erfunden.pdf')).toBeVisible();
 });
