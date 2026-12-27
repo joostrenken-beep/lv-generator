@@ -61,7 +61,7 @@ export function Ausgabe({ d, speichere }: { d: ProjektDetail; speichere: Speiche
       <section className="karte"><h3>Prüfung der Ausschreibung</h3>
         {pruefFehler && <Hinweis art="fehler">{pruefFehler}</Hinweis>}
         {!befunde ? <p className="laden">Das LV wird geprüft …</p> : <>
-          {sperren.length > 0 && <Hinweis art="fehler"><p><b>Vor der Ausgabe zu klären</b></p><ul>{sperren.map((b) => <Punkt key={b.text} {...b} />)}</ul>{klaeren.some(({ p }) => p.neu && !p.textGeprueft) && <p>Jeder neue Text braucht eine eigene Bestätigung. Ein bestätigter Preis genügt dafür nicht.</p>}</Hinweis>}
+          {sperren.length > 0 && <Hinweis art="fehler"><p><b>Vor der Ausgabe zu klären</b></p><ul>{sperren.map((b) => <Punkt key={b.text} {...b} />)}</ul>{klaeren.some(({ p }) => p.neu && !p.textGeprueft) && <p>Langtexte neuer Positionen entstehen automatisch aus Vorlagen. Jeder neue Text braucht eine eigene Bestätigung. Ein bestätigter Preis genügt dafür nicht.</p>}</Hinweis>}
           {warnungen.length > 0 && <Hinweis art="warnung"><p><b>Bitte ansehen</b></p><ul>{warnungen.map((b) => <Punkt key={b.text} {...b} />)}</ul></Hinweis>}
           {!befunde.length && <Hinweis art="gut">Keine Auffälligkeiten gefunden.</Hinweis>}</>}
         {klaeren.length > 0 && <details><summary className="auf">{anzahl(klaeren.length, 'Position', 'Positionen')} hier klären</summary>

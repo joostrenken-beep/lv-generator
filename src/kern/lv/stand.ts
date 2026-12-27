@@ -40,7 +40,7 @@ export interface LvEntwurf {
   /** Vom Nutzer gelöschte Positionen, damit eine Neuberechnung sie nicht zurückbringt */
   geloescht: string[];
   /** Eingangswerte dieser Berechnung, damit der Rechenweg zum Ergebnis passt */
-  grundlage: { antworten: Antworten; haltungen: Haltung[]; werte: Record<string, string>; tiefenstufen: string[]; preisannahmen?: Record<string, string> };
+  grundlage: { antworten: Antworten; haltungen: Haltung[]; werte: Record<string, string>; tiefenstufen: string[]; preisannahmen?: Record<string, string>; /** fehlt bei LVs aus der Zeit vor den automatischen Langtexten */ langtexte?: boolean };
 }
 export interface Stand { antworten: Antworten; haltungen: Haltung[]; plan: Plan; lv: LvEntwurf | null; ausgabe?: Ausgabeangaben }
 export const STAND_LEER: Stand = { antworten: {}, haltungen: [], plan: PLAN_LEER, lv: null };

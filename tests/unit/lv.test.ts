@@ -9,6 +9,7 @@ import { berechne, tiefenstufeVon } from '../../src/kern/lv/berechnung.ts';
 import { leseFormel, mitWerten, rechne } from '../../src/kern/lv/formel.ts';
 import { type Antworten, passendeFragen } from '../../src/kern/lv/fragen.ts';
 import { leseHaltungsliste } from '../../src/kern/lv/haltungsliste.ts';
+import { leseLangtexte } from '../../src/kern/lv/langtext.ts';
 import { planAlsHaltungen, setzeAnschluss, setzeSchacht, streckenlaenge } from '../../src/kern/lv/plan.ts';
 import { leseRegelwerk } from '../../src/kern/lv/regelwerk.ts';
 import { type Haltung, HALTUNG_LEER, type LvPosition, nummeriere, type Plan, PLAN_LEER, schaetze } from '../../src/kern/lv/stand.ts';
@@ -19,6 +20,7 @@ import { type ProjektDetail, ProjektDienst } from '../../src/speicher/projekt.ts
 
 const datei = (n: string) => readFileSync(new URL(`../../regeln/${n}.yaml`, import.meta.url), 'utf8');
 const [fragen, mengen, leistungen] = [datei('fragen'), datei('mengen'), datei('leistungen')];
+const langtextText = datei('langtexte');
 const r = leseRegelwerk(fragen, mengen, leistungen);
 const b = (s: string) => new TextEncoder().encode(s);
 const h = (n: Partial<Haltung>): Haltung => ({ ...HALTUNG_LEER, id: 'x', von: 'A', bis: 'B', laenge: '10', dn: '250', werkstoff: 'PP', tiefeAnfang: '2', tiefeEnde: '2', anschluesse: '0', ...n });
@@ -215,6 +217,39 @@ describe('LV-Entwurf', () => {
     const p = d.erzeugeLv(id).stand.lv!.titel.flatMap((t) => t.positionen).find((x) => x.leistung === 'rohr')!;
     if (!p.herkunft) expect(p.preisgrund).toContain('Nennweite unbekannt');
     expect(p.ep).not.toBeNull();
+  });
+  it('neue Positionen erhalten einen Langtext aus der Vorlage, ungeprüft', () => {
+    const p = d.erzeugeLv(id), neu = p.stand.lv!.titel.flatMap((t) => t.positionen).filter((x) => x.neu);
+    expect(neu).toHaveLength(22);
+    for (const x of neu) { expect(x.langtext.length, x.id).toBeGreaterThan(60); expect(x.langtext).not.toMatch(/[{}]|undefined|null/); expect(x.textGeprueft).toBe(false); }
+    expect(pos(p, 'rohr|DN 300|Steinzeug').langtext).toContain('Nennweite: DN 300.\nWerkstoff: Steinzeug.\n');
+    expect(pos(p, 'wasser_ein').langtext).toContain('2,6 m unter Gelände.\nAbleitung des geförderten Wassers: Regenwasserkanal.');
+  });
+  it('unbekannte Angaben: die Zeile entfällt, statt etwas zu raten', () => {
+    d.speichereStand(id, { antworten: { ...d.projekt(id).stand.antworten, grundwasserstand: '1.5', wassereinleitung: null } });
+    expect(pos(d.erzeugeLv(id), 'wasser_ein').langtext).not.toContain('Ableitung');
+  });
+  it('eigener Text und Bestätigung überstehen die Neuberechnung, geänderte Angaben verlangen neue Prüfung', () => {
+    let p = setze(d.erzeugeLv(id), 'dicht', { langtext: 'Eigener Text', hand: ['text'], textGeprueft: true });
+    p = setze(p, 'wasser_ein', { textGeprueft: true });
+    p = setze(p, 'tv', { langtext: '', kurztext: 'Eigener Kurztext', hand: ['text'], textGeprueft: true });
+    p = d.erzeugeLv(id);
+    expect(pos(p, 'dicht')).toMatchObject({ langtext: 'Eigener Text', textGeprueft: true });
+    expect(pos(p, 'wasser_ein').textGeprueft).toBe(true);
+    expect(pos(p, 'tv')).toMatchObject({ kurztext: 'Eigener Kurztext', langtext: expect.stringContaining('Kamera'), textGeprueft: false });
+    d.speichereStand(id, { antworten: { ...p.stand.antworten, wassereinleitung: 'Gewässer' } });
+    expect(pos(d.erzeugeLv(id), 'wasser_ein')).toMatchObject({ langtext: expect.stringContaining('Gewässer'), textGeprueft: false });
+  });
+  it('ein LV ohne automatische Langtexte gilt als veraltet', () => {
+    const { langtexte: _, ...grundlage } = d.erzeugeLv(id).stand.lv!.grundlage;
+    expect(d.speichereStand(id, { lv: { ...d.projekt(id).stand.lv!, grundlage } }).veraltet).toBe(true);
+  });
+  it('jede Leistung hat eine Langtextvorlage ohne Preis und Norm, Fehler werden gemeldet', () => {
+    const v = leseLangtexte(langtextText, r.leistungen, r.fragen);
+    expect(r.leistungen.filter((l) => !v.has(l.id)).map((l) => l.id)).toEqual([]);
+    for (const [k, t] of v) expect(t, k).not.toMatch(/€|EUR|\b(DIN|EN|ISO|DWA|ZTV|VOB)\b/);
+    expect(() => leseLangtexte('texte: {rohr: "{Farbe}"}', r.leistungen, r.fragen)).toThrow('Platzhalter „Farbe“');
+    expect(() => leseLangtexte('texte: {xy: a}', r.leistungen, r.fragen)).toThrow('gibt es nicht');
   });
   it('jede Leistung hat eine Preisannahme', () => {
     const da = new Set(d.preisannahmen().map((x) => x.name.split(':')[1]));

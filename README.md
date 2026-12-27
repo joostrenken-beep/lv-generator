@@ -5,7 +5,8 @@ Text ein, prüft Summen und legt sie in einer Datenbank auf dem Gerät ab. PDF-D
 Prüfansicht kontrolliert; Scans ohne Textebene werden abgelehnt. Positionen lassen sich suchen,
 zusammenfassen und preislich auswerten. Neue LVs für offene Bauweise entstehen aus Plan oder Haltungsliste und geführten
 Fragen; die Rechenwerte sind Annahmen und fachlich zu prüfen. Ausgabe als GAEB X83, Word und PDF ohne Preise
-sowie als interne Excel-Datei mit Preisen, Formeln und Herkunft. Weitere Etappen: Kanalsanierung, Prüfbericht.
+sowie als interne Excel-Datei mit Preisen, Formeln und Herkunft. Neue Positionen ohne Quelle erhalten einen Langtext
+aus `regeln/langtexte.yaml`, der einzeln zu bestätigen ist. Weitere Etappen: Kanalsanierung, Prüfbericht.
 
 **Datenschutz:** LVs, Preise und Projekte bleiben auf dem Gerät. Die App verbindet sich mit keinem anderen Server und
 nutzt keine KI. Dieses Repository ist öffentlich und enthält ausschließlich erfundene Beispieldaten. Bitte niemals echte

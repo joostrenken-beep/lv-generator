@@ -99,6 +99,7 @@ test('Text ändern und bestätigen, ohne das Feld zu verlassen: beides bleibt er
   await bisAusgabe(page);
   await page.getByText('22 Positionen hier klären').click();
   const karte = page.locator('.klaeren').first();
+  await expect(karte.getByLabel('Langtext')).toHaveValue(/Zustand der Gebäude/);
   await karte.getByLabel('Langtext').fill('Eigener Text eins');
   await karte.getByRole('button', { name: 'Text ist geprüft' }).click();
   await expect(page.locator('.klaeren')).toHaveCount(21);

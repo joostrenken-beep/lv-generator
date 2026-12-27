@@ -14,7 +14,9 @@ Oberfläche, Ausgaben, Fehlermeldungen und Bezeichner im Code sind deutsch. Zahl
 - **Ohne KI voll nutzbar.** Alles funktioniert regelbasiert.
 - **Nichts erfinden.** Positionen stammen aus einem Quell-LV oder sind als „neu, Text prüfen“ markiert. Fehlt
   im neuen LV ein Marktpreis, gilt ein Wert aus `regeln/preisannahmen.yaml`, immer als „Preis angenommen“ markiert und als
-  Lücke gemeldet (Entscheidung des Nutzers). Annahmen nie als Quell- oder Marktpreis ausgeben, nie in Mediane einrechnen. Abweichungen anzeigen, nie still korrigieren.
+  Lücke gemeldet (Entscheidung des Nutzers). Annahmen nie als Quell- oder Marktpreis ausgeben, nie in Mediane einrechnen.
+  Langtexte solcher Positionen kommen aus `regeln/langtexte.yaml` (`lv/langtext.ts`), eigene Formulierungen ohne Normen; unbekannte Werte lassen die
+  Zeile entfallen, jeder Text ist einzeln zu bestätigen. Abweichungen anzeigen, nie still korrigieren.
 - **Alles rückverfolgbar:** Quell-LV, OZ, Jahr, EP und Grund der Aufnahme.
 - **Keine Preise in der Ausschreibung.** X83, Word und PDF enthalten weder Preise noch Bieter noch Herkunft noch
   interne Markierungen. Mit Tests absichern.

@@ -49,6 +49,6 @@ export function waehle(b: Bedarf, quellen: Quelle[]): Auswahl {
 
 export function begruende(b: Bedarf, a: Auswahl): string {
   const fuer = `${b.leistung.grund}.`;
-  if (!a.gewaehlt) return `${fuer} Keine passende Quellposition gefunden, Text und Preis bitte ergänzen.${a.andereEinheiten.length ? ` Ähnliche Positionen gibt es nur mit anderer Einheit (${a.andereEinheiten.join(', ')} statt ${b.leistung.einheit}).` : ''}`;
+  if (!a.gewaehlt) return `${fuer} Keine passende Quellposition gefunden, der Langtext stammt aus einer Vorlage. Text und Preis bitte prüfen.${a.andereEinheiten.length ? ` Ähnliche Positionen gibt es nur mit anderer Einheit (${a.andereEinheiten.join(', ')} statt ${b.leistung.einheit}).` : ''}`;
   return `${fuer} ${a.gewaehlt.passt.length ? `Übereinstimmung bei ${a.gewaehlt.passt.join(', ')}.` : 'Übereinstimmung im Kurztext.'}`;
 }

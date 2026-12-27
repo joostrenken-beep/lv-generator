@@ -186,7 +186,7 @@ describe('Prüfung vor der Ausgabe', () => {
   });
   it('warnt vor fremden Orten, fehlenden Angaben und veraltetem Stand', () => {
     d.speichereStand(id, { ausgabe: undefined, antworten: { ...BEISPIEL_STAND.antworten, ort: 'Neustadt' } });
-    aendere((_, i) => (i === 0 ? { langtext: 'Lager in Musterstadt' } : {}));
+    aendere((_, i) => (i === 0 ? { langtext: 'Lager in Musterstadt' } : i === 1 ? { langtext: '' } : {}));
     const w = warnungen().join('\n');
     for (const t of ['Ort „Musterstadt“', 'Vorbemerkungen', 'Auftraggeber', 'Langtext fehlt', 'nicht auf dem neuesten Stand']) expect(w).toContain(t);
   });

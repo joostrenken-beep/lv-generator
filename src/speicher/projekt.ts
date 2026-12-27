@@ -1,4 +1,5 @@
 import fragenText from '../../regeln/fragen.yaml?raw';
+import langtextText from '../../regeln/langtexte.yaml?raw';
 import leistungenText from '../../regeln/leistungen.yaml?raw';
 import mengenText from '../../regeln/mengen.yaml?raw';
 import preisText from '../../regeln/preisannahmen.yaml?raw';
@@ -8,6 +9,7 @@ import { type Auswahl, begruende, type Quelle, waehle } from '../kern/lv/auswahl
 import { type Bedarf, berechne, type Nachweis } from '../kern/lv/berechnung.ts';
 import type { Antworten, Frage } from '../kern/lv/fragen.ts';
 import { leseHaltungsliste } from '../kern/lv/haltungsliste.ts';
+import { erzeugeLangtext, leseLangtexte } from '../kern/lv/langtext.ts';
 import { lesePreisannahmen, nimmPreisAn, type Preisstufe } from '../kern/lv/preisannahme.ts';
 import { leseRegelwerk, type Regelwerk } from '../kern/lv/regelwerk.ts';
 import { type Alternative, type Haltung, type Herkunft, type LvEntwurf, type LvPosition, type LvTitel, PLAN_LEER, type Stand, STAND_LEER } from '../kern/lv/stand.ts';
@@ -18,6 +20,7 @@ import { KatalogDienst } from './katalog.ts';
 type Bytes = Uint8Array<ArrayBuffer>;
 const vorgabe = leseRegelwerk(fragenText, mengenText, leistungenText);
 const preisvorgabe = lesePreisannahmen(preisText, vorgabe.leistungen);
+const langtextvorlagen = leseLangtexte(langtextText, vorgabe.leistungen, vorgabe.fragen);
 const MAX_VERLAUF = 30;
 const STUFEN = 'tiefenstufen';
 
@@ -72,7 +75,7 @@ export class ProjektDienst extends KatalogDienst {
     return { ...vorgabe, werte: vorgabe.werte.map((x) => ({ ...x, wert: werte[x.name] ? new Dez(werte[x.name]!) : x.wert })), tiefenstufen: stufen.map((x) => new Dez(x)) };
   }
   private grundlage(r: Regelwerk, s: Stand): LvEntwurf['grundlage'] {
-    return { antworten: s.antworten, haltungen: s.haltungen, werte: Object.fromEntries(r.werte.map((w) => [w.name, alsText(w.wert)!])), tiefenstufen: r.tiefenstufen.map((t) => alsText(t)!), preisannahmen: Object.fromEntries(this.preisstufen().map((p) => [p.schluessel, alsText(p.preis)!])) };
+    return { antworten: s.antworten, haltungen: s.haltungen, werte: Object.fromEntries(r.werte.map((w) => [w.name, alsText(w.wert)!])), tiefenstufen: r.tiefenstufen.map((t) => alsText(t)!), preisannahmen: Object.fromEntries(this.preisstufen().map((p) => [p.schluessel, alsText(p.preis)!])), langtexte: true };
   }
 
   // ---- Projekte ----
@@ -202,7 +205,7 @@ export class ProjektDienst extends KatalogDienst {
     });
   }
 
-  private baue(b: Bedarf, quellen: Quelle[]): LvPosition {
+  private baue(b: Bedarf, quellen: Quelle[], antworten: Antworten): LvPosition {
     const a = waehle(b, quellen), menge = alsText(b.menge), m = b.merkmale;
     const q = a.gewaehlt && this.ausQuelle(a.gewaehlt.id, menge);
     // Der Median zählt nur bestätigte Zusammenfassungen. Auf ungenutzte Preise hinweisen.
@@ -211,7 +214,7 @@ export class ProjektDienst extends KatalogDienst {
     const ungenutzt = a.gleiche.filter((i) => eigene === undefined || gruppe(i) !== eigene).length;
     const zusatz = [m.Werkstoff, m.Nennweite, m.Verbauart, m.Tiefenstufe && `Tiefe ${m.Tiefenstufe}`].filter(Boolean).join(', ');
     return {
-      id: b.id, leistung: b.leistung.id, menge, kurztext: [b.leistung.text, zusatz].filter(Boolean).join(', '), langtext: '', einheit: b.leistung.einheit, ep: null,
+      id: b.id, leistung: b.leistung.id, menge, kurztext: [b.leistung.text, zusatz].filter(Boolean).join(', '), langtext: erzeugeLangtext(b, antworten, langtextvorlagen), einheit: b.leistung.einheit, ep: null,
       neu: true, textGeprueft: false, herkunft: null, preisgrund: 'Kein Preis vorhanden.', hand: [], alternativen: this.alternativen(a), grund: begruende(b, a),
       ...(q ?? {}), hinweise: [...b.fehlt.map((f) => `Menge fehlt. Unbekannt: ${f}.`), ...b.hinweise, ...(ungenutzt ? [`${ungenutzt} gleich lautende ${ungenutzt === 1 ? 'Position ist' : 'Positionen sind'} noch nicht zusammengefasst und ${ungenutzt === 1 ? 'fehlt' : 'fehlen'} im Median.`] : []), ...(a.gewaehlt?.offen ?? []).map((o) => `${o}.`), ...(q?.hinweise ?? [])],
     };
@@ -240,12 +243,12 @@ export class ProjektDienst extends KatalogDienst {
     };
     for (const b of bedarf) {
       if (geloescht.includes(b.id)) continue;
-      let p = this.baue(b, quellen);
+      let p = this.baue(b, quellen, s.antworten);
       const v = alt.get(b.id);
       if (v?.hand.length) {
         if (v.hand.includes('menge')) p.menge = v.menge;
         if (v.hand.includes('quelle') && v.herkunft) p = { ...p, ...(this.ausQuelle(v.herkunft.id, p.menge) ?? { ...v, hinweise: v.hinweise }), id: p.id, menge: p.menge, grund: v.grund };
-        if (v.hand.includes('text')) Object.assign(p, { kurztext: v.kurztext, langtext: v.langtext, einheit: v.einheit });
+        if (v.hand.includes('text')) Object.assign(p, { kurztext: v.kurztext, langtext: v.langtext || (p.neu ? p.langtext : ''), einheit: v.einheit });
         if (v.hand.includes('ep')) Object.assign(p, { ep: v.ep, preisgrund: v.preisgrund });
         p.hand = v.hand;
       }

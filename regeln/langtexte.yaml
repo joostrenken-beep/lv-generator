@@ -1,0 +1,175 @@
+# Langtexte für automatisch erstellte Positionen, zu denen kein Quell-LV einen Text liefert.
+# ACHTUNG: Eigene Formulierungen des Programmierers, keine Standardtexte. Bitte fachlich prüfen und anpassen.
+# Schlüssel = id aus leistungen.yaml. {Name} setzt ein Merkmal (Nennweite, Werkstoff, Verbauart, Tiefenstufe)
+# oder eine Antwort (id aus fragen.yaml) ein. Fehlt der Wert, entfällt die ganze Zeile.
+# [Bieterangabe 1] ist ein Feld, das der Bieter ausfüllt. Normen und Regelwerke hier erst nach Prüfung eintragen.
+status: Vorschlag, fachlich zu prüfen
+texte:
+  be: |
+    Baustelle für alle Leistungen dieses Leistungsverzeichnisses einrichten, vorhalten und nach Abschluss räumen.
+    Eingeschlossen sind An- und Abtransport der Geräte, Unterkünfte, Lagerflächen sowie Ver- und Entsorgung der Baustelle.
+    Benutzte Flächen nach dem Räumen in den vorgefundenen Zustand versetzen.
+  beweis: |
+    Zustand der Gebäude und Anlagen im Einflussbereich der Baumaßnahme vor Baubeginn feststellen und dokumentieren.
+    Vorhandene Schäden mit Lage und Umfang beschreiben und fotografieren.
+    Die Dokumentation dem Auftraggeber vor Beginn der Bauarbeiten übergeben.
+  baum: |
+    Schutz für einen zu erhaltenden Baum im Baubereich herstellen, für die Dauer der Bauarbeiten vorhalten und beseitigen.
+    Stamm, Krone und Wurzelbereich vor Beschädigung schützen. Den Wurzelbereich nicht befahren und nicht als Lagerfläche nutzen.
+  kampf: |
+    Arbeiten zur Kampfmitteluntersuchung im Baufeld begleiten und mit der zuständigen Stelle abstimmen.
+    Bei einem Fund die Arbeiten sofort einstellen, die Stelle sichern und den Auftraggeber benachrichtigen.
+  verkehr: |
+    Verkehrssicherung der Baustelle einrichten, vorhalten, betreiben, dem Baufortschritt anpassen und beseitigen.
+    Verkehrsführung: {sperrung}.
+    Zu berücksichtigen: {verkehr_besonders}.
+    Eingeschlossen sind Absperrungen, Beschilderung, Beleuchtung sowie regelmäßige Kontrolle und Wartung.
+    Grundlage ist die verkehrsrechtliche Anordnung der zuständigen Behörde.
+  umleitung: |
+    Umleitungsstrecke nach verkehrsrechtlicher Anordnung beschildern, vorhalten, kontrollieren und die Beschilderung beseitigen.
+    Beschädigte oder fehlende Schilder ersetzen.
+  zufahrt: |
+    Überfahrten über den Rohrgraben für Anlieger herstellen, vorhalten, dem Baufortschritt entsprechend umsetzen und beseitigen.
+    Die Überfahrten müssen für die auftretenden Verkehrslasten tragfähig und verkehrssicher sein.
+  asphalt_auf: |
+    Asphaltbefestigung im Bereich des Rohrgrabens aufbrechen, aufnehmen und laden.
+    Ränder vorher geradlinig schneiden oder fräsen. Angrenzende Flächen nicht beschädigen.
+    Eingeschlossen sind Abfuhr und Verwertung des Ausbaustoffs.
+  asphalt_auf_voll: |
+    Asphaltbefestigung auf ganzer Fahrbahnbreite aufbrechen, aufnehmen und laden.
+    Einbauten und Randeinfassungen nicht beschädigen.
+    Eingeschlossen sind Abfuhr und Verwertung des Ausbaustoffs.
+  pflaster_auf: |
+    Pflasterdecke im Bereich des Rohrgrabens aufnehmen.
+    Wiederverwendbare Steine säubern und zum Wiedereinbau seitlich lagern. Nicht verwendbare Stoffe abfahren.
+  pflaster_auf_voll: |
+    Pflasterdecke auf ganzer Fahrbahnbreite aufnehmen.
+    Wiederverwendbare Steine säubern und zum Wiedereinbau lagern. Nicht verwendbare Stoffe abfahren.
+  suchgraben: |
+    Suchgraben zur Feststellung vorhandener Leitungen herstellen und wieder verfüllen.
+    Im Bereich der Leitungen von Hand schachten. Freigelegte Leitungen sichern und ihre Lage dokumentieren.
+    Vorher die aktuellen Auskünfte der Leitungsbetreiber einholen.
+  aushub: |
+    Boden für den Rohrgraben profilgerecht lösen, laden und fördern.
+    Grabentiefe: {Tiefenstufe}.
+    Wiederverwendung des Aushubs: {boden} einbaufähig.
+    Einbaufähigen Boden getrennt lagern und vor Verunreinigung und Durchnässung schützen.
+    Die Grabensohle eben und tragfähig herstellen und nicht auflockern.
+  leitungszone: |
+    Bettung, Seitenverfüllung und Abdeckung der Rohrleitung mit geeignetem, steinfreiem Material herstellen.
+    Material liefern, lagenweise einbauen und verdichten. Die Rohrleitung darf dabei weder beschädigt noch in ihrer Lage verändert werden.
+    Die Rohre müssen auf ganzer Länge gleichmäßig aufliegen.
+  verfuellen: |
+    Rohrgraben oberhalb der Leitungszone mit dem seitlich gelagerten, einbaufähigen Aushub verfüllen.
+    Boden lagenweise einbauen und verdichten. Verdichtungsgeräte auf Rohrwerkstoff und Überdeckung abstimmen.
+  austausch: |
+    Nicht einbaufähigen Aushub im Rohrgraben oberhalb der Leitungszone durch geeigneten, verdichtungsfähigen Boden ersetzen.
+    Boden liefern, lagenweise einbauen und verdichten. Die Eignung des Materials vor dem Einbau nachweisen.
+  verbau: |
+    Verbau des Rohrgrabens herstellen, vorhalten, dem Baufortschritt anpassen und beseitigen.
+    Verbauart: {Verbauart}.
+    Eingeschlossen sind Aussteifungen und der Standsicherheitsnachweis, soweit er erforderlich ist.
+    Den Verbau abschnittsweise mit der Verfüllung zurückbauen.
+    Gerechnet werden beide verbauten Grabenwände.
+  wasser_ein: |
+    Anlage zur Wasserhaltung im Rohrgraben einrichten und nach Abschluss räumen.
+    Grundwasserstand nach Angabe des Auftraggebers: {grundwasserstand} m unter Gelände.
+    Ableitung des geförderten Wassers: {wassereinleitung}.
+    Eingeschlossen sind Pumpen, Leitungen, Energieversorgung und Absetzeinrichtung.
+  wasser_vor: |
+    Anlage zur Wasserhaltung vorhalten, betreiben, überwachen und warten.
+    Ableitung des geförderten Wassers: {wassereinleitung}.
+    Den Rohrgraben während aller Arbeiten wasserfrei halten.
+    Eingeschlossen sind Energie, Bedienung, Umsetzen nach Baufortschritt und Bereitschaft bei Ausfall.
+  altrohr: |
+    Vorhandene Rohrleitung im Rohrgraben ausbauen, laden, abfahren und entsorgen.
+    Eingeschlossen sind Zerkleinern, Reinigen, soweit für die Entsorgung nötig, und das Verschließen verbleibender Leitungsenden.
+    Entsorgungsnachweise dem Auftraggeber übergeben.
+  verdaemmen: |
+    Außer Betrieb genommenen Kanal vollständig und hohlraumarm mit fließfähigem Dämmstoff verfüllen.
+    Nennweite des Kanals: DN {altkanal_dn}.
+    Eingeschlossen sind Reinigen, Abmauern der Enden, Entlüften und das Verschließen der Anschlüsse.
+    Die eingebaute Menge nachweisen.
+  abfluss: |
+    Abfluss des vorhandenen Kanals und der Anschlüsse während der Bauzeit aufrechterhalten.
+    Abflusslenkung einrichten, vorhalten, betreiben, überwachen, umsetzen und beseitigen.
+    Rückstau und Austritt von Abwasser verhindern. Eingeschlossen sind Absperrungen, Pumpen, Leitungen und Energie.
+  rohr: |
+    Rohre für Abwasserkanal liefern und im vorbereiteten Rohrgraben höhen- und fluchtgerecht verlegen.
+    Nennweite: {Nennweite}.
+    Werkstoff: {Werkstoff}.
+    Eingeschlossen sind Verbindungen, Dichtungen, Passstücke und das Anschließen an Schächte.
+    Rohre vor dem Einbau auf Schäden prüfen. Höhenlage und Gefälle nach Ausführungsplan.
+    Angebotenes Fabrikat: [Bieterangabe 1]
+  schacht: |
+    Schacht für Abwasserkanal liefern und auf vorbereitetem Auflager herstellen.
+    Innendurchmesser: {Nennweite}.
+    Schachttiefe: {Tiefenstufe}.
+    Eingeschlossen sind Schachtunterteil mit Gerinne, Schachtaufbau, Dichtungen, Steighilfen und gelenkige Rohranschlüsse.
+    Schachtabdeckung nach gesonderter Position.
+    Angebotenes Fabrikat: [Bieterangabe 1]
+  abdeckung: |
+    Schachtabdeckung mit Rahmen liefern, höhengerecht an die Oberfläche anpassen und einbauen.
+    Klasse entsprechend der Verkehrsbelastung am Einbauort.
+    Eingeschlossen sind Auflageringe, Mörtel und Schmutzfänger.
+    Angebotenes Fabrikat: [Bieterangabe 1]
+  an_aushub: |
+    Boden für Gräben der Anschlussleitungen profilgerecht lösen, laden und fördern.
+    Mittlere Tiefe der Anschlussleitungen: {anschluss_tiefe} m.
+    Im Bereich vorhandener Leitungen von Hand schachten. Einbaufähigen Boden getrennt lagern.
+  an_verbau: |
+    Verbau der Gräben für Anschlussleitungen herstellen, vorhalten, umsetzen und beseitigen.
+    Eingeschlossen sind Aussteifungen. Den Verbau abschnittsweise mit der Verfüllung zurückbauen.
+    Gerechnet werden beide verbauten Grabenwände.
+  an_rohr: |
+    Anschlussleitung liefern und im vorbereiteten Graben höhen- und fluchtgerecht verlegen.
+    Nennweite: {Nennweite}.
+    Erneuerung bis: {anschluss_bis}.
+    Eingeschlossen sind Bögen, Übergangsstücke, Dichtungen und der Anschluss an die vorhandene Leitung.
+    Angebotenes Fabrikat: [Bieterangabe 1]
+  an_kanal: |
+    Anschlussleitung dicht und gelenkig an den neuen Kanal anschließen.
+    Nennweite der Anschlussleitung: DN {anschluss_dn}.
+    Eingeschlossen sind Abzweig oder Anschlussstück, Dichtung und Einmessen der Anschlussstelle.
+  asphalt_neu: |
+    Asphaltoberbau über dem Rohrgraben passend zum vorhandenen Aufbau wiederherstellen.
+    Dicke des gesamten Oberbaus nach Angabe des Auftraggebers: {oberbau_cm} cm.
+    Eingeschlossen sind Tragschichten, Asphaltschichten, Vorbereiten der Ränder und Abdichten der Nähte und Anschlüsse.
+    Oberfläche höhengleich an den Bestand anschließen.
+  asphalt_voll: |
+    Asphaltoberbau auf ganzer Fahrbahnbreite wiederherstellen.
+    Dicke des gesamten Oberbaus nach Angabe des Auftraggebers: {oberbau_cm} cm.
+    Eingeschlossen sind Tragschichten, Asphaltschichten, Anschlüsse an Einbauten und Randeinfassungen sowie das Abdichten der Nähte.
+  pflaster_neu: |
+    Pflasterdecke über dem Rohrgraben passend zum vorhandenen Verband und Aufbau wiederherstellen.
+    Dicke des gesamten Oberbaus nach Angabe des Auftraggebers: {oberbau_cm} cm.
+    Seitlich gelagerte Steine wiederverwenden, fehlende Steine gleicher Art liefern.
+    Eingeschlossen sind Tragschicht, Bettung, Schneiden der Steine, Verfugen und Abrütteln.
+  pflaster_voll: |
+    Pflasterdecke auf ganzer Fahrbahnbreite wiederherstellen.
+    Dicke des gesamten Oberbaus nach Angabe des Auftraggebers: {oberbau_cm} cm.
+    Gelagerte Steine wiederverwenden, fehlende Steine gleicher Art liefern.
+    Eingeschlossen sind Tragschicht, Bettung, Schneiden der Steine, Verfugen und Abrütteln.
+  dicht: |
+    Neuen Kanal haltungsweise auf Dichtheit prüfen und das Ergebnis protokollieren.
+    Eingeschlossen sind Reinigen, Absperren, Prüfmittel und Prüfgeräte.
+    Undichte Stellen beseitigen und die Prüfung auf eigene Kosten wiederholen.
+    Protokolle dem Auftraggeber übergeben.
+  tv: |
+    Neuen Kanal nach dem Verfüllen reinigen und mit einer Kamera optisch untersuchen.
+    Zustand, Anschlüsse, Rohrverbindungen und Gefälle haltungsweise erfassen.
+    Aufnahmen, Berichte und Daten in dem vom Auftraggeber vorgegebenen Format übergeben.
+  verdichtung: |
+    Verdichtung der Grabenverfüllung an einer vom Auftraggeber festgelegten Stelle prüfen.
+    Prüfverfahren vorher mit dem Auftraggeber abstimmen. Ergebnis protokollieren und übergeben.
+  bestand: |
+    Neuen Kanal mit Schächten und Anschlüssen vor dem Verfüllen nach Lage und Höhe einmessen.
+    Bestandsunterlagen erstellen und in dem vom Auftraggeber vorgegebenen Format übergeben.
+  abfuhr: |
+    Überschüssigen und nicht einbaufähigen Boden laden, abfahren und verwerten.
+    Der Boden geht in das Eigentum des Auftragnehmers über. Nachweise über den Verbleib dem Auftraggeber übergeben.
+    Belasteter Boden ist nicht enthalten.
+  schadstoff: |
+    Zulage zur Bodenabfuhr für belasteten Boden.
+    Boden getrennt ausheben, zwischenlagern, vor Niederschlag schützen, beproben, abfahren und entsorgen.
+    Entsorgung erst nach Freigabe durch den Auftraggeber. Entsorgungs- und Wiegenachweise übergeben.
